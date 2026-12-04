@@ -1,0 +1,179 @@
+# FocusFlow AI
+
+依《四技第115413組 FocusFlow AI 系統手冊》實作的課程影片 AI 助教系統。老師上傳課程影片，系統轉成逐字稿並切段、建立向量索引。學生提問時只根據課程內容回答，並附上可以點擊跳回影片時間點的參考片段。網頁與 LINE 都能提問，另外支援短影音腳本生成、審核與上架流程。
+
+- 後端：Node.js（Express）、內建 `node:sqlite` 文件式儲存、JWT 驗證、背景 Pipeline worker
+- 前端：React 19、Vite、React Router
+- 不設定任何外部金鑰也能完整操作：AI、LINE、寄信、YouTube 都有本機模擬
+
+**線上展示：<https://0325lym.github.io/focusflow-ai/>**（瀏覽器展示版，說明見下方「GitHub Pages 展示版」）
+
+## 快速開始
+
+需要 Node.js 22.13 以上（內建 `node:sqlite`）。
+
+```powershell
+cd backend; npm install
+```
+
+```powershell
+cd frontend; npm install; npm run build
+```
+
+```powershell
+cd backend; npm start
+```
+
+開啟 <http://localhost:4000>。第一次啟動時資料庫是空的，會自動建立示範資料。
+
+其他指令（都在 `backend/` 內執行）：
+
+| 指令 | 用途 |
+| --- | --- |
+| `npm run dev` | 修改程式後自動重啟 |
+| `npm run seed:reset` | 清空資料庫並重建示範資料（先停止伺服器） |
+| `npm test` | 執行後端測試（34 項，各測試檔使用獨立的暫存資料庫） |
+
+前端開發模式：在 `frontend/` 執行 `npm run dev`，開啟 <http://localhost:5173>，API 會轉送到 4000 埠。
+
+## 示範帳號
+
+僅供本機展示，正式環境請刪除。
+
+| 角色 | Email | 密碼 | 備註 |
+| --- | --- | --- | --- |
+| 管理員 | admin@focusflow.local | Admin1234 | 從 `/admin` 登入 |
+| 教師 | teacher@focusflow.local | Teacher1234 | 有「AI 入門」「OpenCV」兩門課 |
+| 教師 | teacher2@focusflow.local | Teacher1234 | 有一門草稿課程 |
+| 學生 | student@focusflow.local | Student1234 | 修兩門課，有提問紀錄 |
+| 學生 | student2@focusflow.local | Student1234 | |
+| 學生 | student3@focusflow.local | Student1234 | 只修 OpenCV |
+
+## 功能
+
+### 學生
+
+- 註冊、登入、忘記密碼（Email 驗證碼）、變更密碼、個人頭像
+- 我的課程、學習進度（影片看到 80% 記為完成）
+- 課程頁：播放影片，旁邊是 AI 助教
+  - 每題 50 字以內
+  - 回答附參考片段，點一下就跳到影片時間點
+  - 可以接著追問（帶入前文）
+  - 每日提問上限與剩餘次數
+  - 失敗可重試
+- 熱門問題 FAQ：相同或相似的問題直接用快取回答
+- LINE 綁定：在網頁產生綁定碼或 QR Code
+  - LINE 上可以提問、切換課程、解除綁定
+  - 提問次數與網頁合併計算
+- 短影音牆：瀏覽修課課程已審核通過的短影音
+- 通知中心、使用回饋問卷、問題回報（可附截圖）
+
+### 教師
+
+- 課程管理：建立、編輯、發布或草稿、刪除（連帶移除修課紀錄與 FAQ）
+- 學生名單：
+  - 用 Email 加入學生
+  - CSV 批次匯入（自動建立帳號，預設密碼為學號，首次登入須改密碼）
+  - 移除學生
+- 影片上傳與處理：
+  - 一次最多 10 支影片，可同時附上同名字幕檔（.srt / .vtt / .txt）
+  - 也可以加入 YouTube 連結並貼上逐字稿
+  - Pipeline 處理順序：取得逐字稿、切段、建立向量、發布。可即時查看進度
+  - 失敗時顯示原因，補上逐字稿後自動重新處理
+  - 影片可掛載到其他課程，或取消掛載
+- 學生提問紀錄與提問情形統計
+- 短影音：
+  - 從學生常問的主題挑候選
+  - 系統凍結證據片段後生成 8 段腳本，引用只能來自這些證據
+  - 可以要求修改後重新生成，保留版本歷程
+  - 上傳成品影片，須勾選 AI 生成標示與授權確認
+  - 審核（通過或退回並附原因）後上架到學生短影音牆
+
+### 管理員
+
+- 系統總覽：使用者分佈、各外部服務狀態、最近活動
+- 帳號管理：
+  - 建立教師或學生帳號，首次登入須改密碼
+  - 停用或啟用帳號，停用後立即登出
+  - 個別設定每日提問上限
+- 所有課程與影片的管理（與教師相同的功能，但範圍是全系統）
+- 使用統計：
+  - 近 14 天每日提問
+  - 本月問答品質（FAQ 命中率、Token 用量）
+  - 操作紀錄
+  - 重建向量索引（切換向量模型後使用）
+- 問題回報處理
+
+### 開發工具（`DEV_TOOLS_ENABLED=true` 時才開放）
+
+- `/dev/line`：LINE 模擬器。不需要真的 LINE 帳號就能測綁定、提問和切換課程
+- `/dev/mail`：開發信箱。未設定 SMTP 時，忘記密碼的驗證信會出現在這裡
+
+## 設定
+
+把 `backend/.env.example` 複製為 `backend/.env` 再修改，或直接設定環境變數。全部留空也能執行。常用項目：
+
+| 變數 | 說明 |
+| --- | --- |
+| `GEMINI_API_KEY` | 設定後改用 Gemini 向量與回答（`EMBEDDING_PROVIDER`、`ANSWER_PROVIDER` 可個別指定） |
+| `DAILY_ASK_LIMIT` | 每位學生每日提問次數，預設 5，`-1` 為不限 |
+| `LINE_CHANNEL_SECRET` / `LINE_CHANNEL_ACCESS_TOKEN` | 正式 LINE Bot。Webhook 網址為 `/api/v1/line/webhook` |
+| `SMTP_HOST` 等 | 寄送密碼重設信 |
+| `YOUTUBE_UPLOAD_MODE` | `mock`（預設）、`live`（需要 `YOUTUBE_CLIENT_ID` / `SECRET` / `REFRESH_TOKEN`）或 `disabled` |
+| `WHISPER_COMMAND` | 沒有字幕檔時用本機 Whisper 轉錄，例如 `whisper {input} --language zh --output_format srt --output_dir {outdir}` |
+| `JWT_SECRET` / `PROCESSING_SECRET` | 正式環境務必更換 |
+| `SHORT_SCRIPT_AUTOMATION_ENABLED` | 短影音功能開關 |
+| `FEEDBACK_SURVEY_URL` | 頂端列「使用回饋問卷」連結 |
+
+## 與系統手冊的差異
+
+| 手冊 | 本實作 | 原因 |
+| --- | --- | --- |
+| MongoDB Atlas + Atlas Vector Search | `node:sqlite` 文件式儲存，向量相似度在程式內計算 | 不需要雲端資料庫，下載即可執行。資料存取集中在 `backend/src/db`，之後可以換成 MongoDB |
+| Python 影片處理 Pipeline | Node.js 背景 worker（`backend/src/pipeline/worker.js`），以內部 Webhook 回報進度 | 單一語言、單一指令啟動。流程與狀態設計照手冊 |
+| Gemini 向量與回答 | 有金鑰時使用 Gemini；沒有時改用本機雜湊向量（512 維），回答則從片段擷取摘要 | 沒有金鑰也能展示完整流程。回答一樣只根據課程片段，並附引用 |
+| 純向量檢索 | 向量相似度加上關鍵詞命中加權的混合檢索 | 中文短問句（例如「RAG 是什麼」）只靠向量時容易找不到 |
+| YouTube 實際上架 | 預設為模擬上架（本機播放），設定 OAuth 後可以實際上傳 | 展示不需要 Google 帳號 |
+| 示範影片 | 示範課程只有逐字稿沒有影片檔，播放器以逐字稿模式呈現（時間軸與字幕同步） | 不附帶大型影片檔 |
+
+## GitHub Pages 展示版
+
+GitHub Pages 只能放靜態檔案，所以展示版把整個後端打包成 Service Worker，在訪客的瀏覽器裡執行：
+
+- 後端的 routes 和 services 原封不動，Node 專屬的模組換成 `pages/shims/` 裡的瀏覽器版本：
+  - `node:sqlite` 和 `fs` 改成記憶體版，資料存在 IndexedDB
+  - Express 和 multer 改成精簡版
+  - `crypto` 改用純 JS 的 SHA-256 與 HMAC
+  - 影片處理 worker 改在同一個程序裡執行
+- 每位訪客的資料只存在自己的瀏覽器，彼此看不到。左下角「展示版」可以重置資料
+- AI 一律使用本機模板回答。LINE 和寄信請用側邊欄的「LINE 模擬器」與「開發信箱」。上傳影片上限 50 MB，且不支援語音轉錄，請附上字幕檔
+- 需要支援 Service Worker 的瀏覽器。部分瀏覽器的無痕模式無法使用
+
+建置與部署：
+
+```powershell
+node pages/build.mjs
+```
+
+輸出到 `frontend/dist-pages`。子路徑預設為 `/focusflow-ai/`，可以用環境變數 `PAGES_BASE` 修改。推送到 `main` 時，GitHub Actions（`.github/workflows/pages.yml`）會自動跑測試、建置並部署。
+
+## 專案結構
+
+```
+focusflow/
+├─ backend/
+│  ├─ src/
+│  │  ├─ routes/      REST API（/api/v1/...）
+│  │  ├─ services/    商業邏輯：問答、FAQ、影片處理、短影音、LINE、統計…
+│  │  ├─ pipeline/    影片處理 worker
+│  │  ├─ db/          儲存層
+│  │  ├─ scripts/     示範資料
+│  │  └─ config/      設定
+│  └─ tests/          node:test 測試
+├─ frontend/
+│  └─ src/
+│     ├─ pages/       student / teacher / admin / public / dev
+│     ├─ components/  播放器、問答面板、LINE QR Code
+│     └─ layout/      版面、通知、回報
+└─ pages/             GitHub Pages 展示版：瀏覽器替身模組、Service Worker、建置腳本
+```

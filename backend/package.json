@@ -1,0 +1,25 @@
+{
+  "name": "focusflow-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FocusFlow AI 後端：Express REST API、問答檢索、影片處理 Pipeline、LINE Webhook",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --no-warnings=ExperimentalWarning src/server.js",
+    "dev": "node --no-warnings=ExperimentalWarning --watch src/server.js",
+    "seed": "node --no-warnings=ExperimentalWarning src/scripts/seedDemo.js",
+    "seed:reset": "node --no-warnings=ExperimentalWarning src/scripts/seedDemo.js --reset",
+    "test": "node --no-warnings=ExperimentalWarning --test --test-concurrency=1 \"tests/**/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2",
+    "nodemailer": "^6.10.1"
+  }
+}

@@ -1,0 +1,154 @@
+'use strict';
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const { startServer, DEMO, sleep } = require('./helpers');
+
+let s; let tt; let st; let at; let ai; let cv; let draft;
+before(async () => {
+  s = await startServer();
+  tt = await s.login(...DEMO.teacher);
+  st = await s.login(...DEMO.student);
+  at = await s.login(...DEMO.admin);
+  const all = (await s.req('GET', '/courses', { token: at })).data;
+  ai = all.find((c) => c.title.startsWith('AI'));
+  cv = all.find((c) => c.title.includes('OpenCV'));
+  draft = all.find((c) => c.status === 'draft');
+});
+after(async () => { await s.close(); });
+
+test('學生只看得到有效修課且已發布的課程', async () => {
+  const mine = (await s.req('GET', '/courses', { token: st })).data.map((c) => c._id).sort();
+  assert.deepEqual(mine, [ai._id, cv._id].sort());
+  const st3 = await s.login(...DEMO.student3);
+  assert.equal((await s.req('GET', `/courses/${ai._id}`, { token: st3 })).status, 403);
+  assert.equal((await s.req('GET', `/courses/${draft._id}`, { token: st })).status, 403);
+});
+
+test('教師不能管理其他教師的課程', async () => {
+  const r = await s.req('PATCH', `/courses/${draft._id}`, { token: tt, body: { title: '偷改' } });
+  assert.equal(r.status, 403);
+});
+
+test('提問：回答附上可點擊的影片片段，並扣除每日額度', async () => {
+  const q0 = (await s.req('GET', '/qa/quota', { token: st })).data;
+  const r = await s.req('POST', '/qa/ask', { token: st, body: { courseId: ai._id, question: '神經網路的反向傳播是什麼？' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.status, 'answered');
+  assert.ok(r.data.sources.length > 0);
+  assert.ok(r.data.sources.every((x) => x.videoId && typeof x.startSec === 'number'));
+  assert.equal(r.data.quota.used, q0.used + 1);
+});
+
+test('提問：超過 50 字或空白被拒，非修課課程被拒', async () => {
+  const long = await s.req('POST', '/qa/ask', { token: st, body: { courseId: ai._id, question: '問'.repeat(51) } });
+  assert.equal(long.status, 400);
+  const empty = await s.req('POST', '/qa/ask', { token: st, body: { courseId: ai._id, question: '   ' } });
+  assert.equal(empty.status, 400);
+  const st3 = await s.login(...DEMO.student3);
+  const notEnrolled = await s.req('POST', '/qa/ask', { token: st3, body: { courseId: ai._id, question: '什麼是過度擬合？' } });
+  assert.equal(notEnrolled.status, 403);
+});
+
+test('相同問題第二次命中 FAQ 快取', async () => {
+  const q = '強化學習是什麼？';
+  const first = await s.req('POST', '/qa/ask', { token: st, body: { courseId: ai._id, question: q } });
+  assert.equal(first.status, 200);
+  const st2 = await s.login(...DEMO.student2);
+  const second = await s.req('POST', '/qa/ask', { token: st2, body: { courseId: ai._id, question: q } });
+  assert.equal(second.status, 200);
+  if (first.data.status === 'answered') assert.equal(second.data.faqHit, true);
+});
+
+test('每日提問上限：用完後回 429，管理員設為不限次數後可再提問', async () => {
+  const reg = await s.req('POST', '/auth/register', { body: { name: '額度測試', email: 'quota@test.tw', password: 'Quota12345' } });
+  const sid = reg.data.user._id;
+  await s.req('POST', `/courses/${ai._id}/enrollments`, { token: tt, body: { email: 'quota@test.tw' } });
+  const qt = reg.data.token;
+  await s.req('PATCH', `/admin/users/${sid}`, { token: at, body: { dailyAskLimit: 1 } });
+  assert.equal((await s.req('POST', '/qa/ask', { token: qt, body: { courseId: ai._id, question: '什麼是監督式學習？' } })).status, 200);
+  const blocked = await s.req('POST', '/qa/ask', { token: qt, body: { courseId: ai._id, question: '什麼是非監督式學習？' } });
+  assert.equal(blocked.status, 429);
+  await s.req('PATCH', `/admin/users/${sid}`, { token: at, body: { dailyAskLimit: -1 } });
+  assert.equal((await s.req('POST', '/qa/ask', { token: qt, body: { courseId: ai._id, question: '什麼是非監督式學習？' } })).status, 200);
+});
+
+test('對話：追問會帶入前文脈絡', async () => {
+  const conv = await s.req('POST', '/conversations', { token: st, body: { courseId: ai._id } });
+  assert.equal(conv.status, 201);
+  const m1 = await s.req('POST', `/conversations/${conv.data._id}/messages`, { token: st, body: { content: '什麼是過度擬合？' } });
+  assert.ok([200, 201].includes(m1.status));
+  const m2 = await s.req('POST', `/conversations/${conv.data._id}/messages`, { token: st, body: { content: '那要怎麼避免？' } });
+  assert.ok([200, 201].includes(m2.status));
+  const { messages } = (await s.req('GET', `/conversations/${conv.data._id}/messages`, { token: st })).data;
+  assert.equal(messages.length, 4);
+  const follow = s.getDb().questions.find((x) => x.question === '那要怎麼避免？')[0];
+  assert.match(follow.retrievalQuery, /過度擬合/, '追問的檢索查詢應帶入前一題主題');
+});
+
+test('CSV 匯入：新建帳號、加入既有學生、略過錯誤列', async () => {
+  const csv = 'studentId,name,email\nS11300001,匯入甲,s11300001@test.edu.tw\nS11300002,陳大文,student3@focusflow.local\nX,壞資料,not-email\n';
+  const r = await s.req('POST', `/courses/${cv._id}/enrollments/import`, { token: tt, body: { csvText: csv } });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.created, 1);
+  assert.equal(r.data.skipped.length, 1);
+  const roster = (await s.req('GET', `/courses/${cv._id}/enrollments`, { token: tt })).data.items;
+  assert.ok(roster.some((e) => (e.student?.email || e.email) === 's11300001@test.edu.tw'));
+  const login = await s.req('POST', '/auth/login', { body: { email: 's11300001@test.edu.tw', password: 'S11300001', role: 'student' } });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.user.mustChangePassword, true);
+});
+
+test('觀看進度：達 80% 才記為完成', async () => {
+  const v = (await s.req('GET', `/courses/${cv._id}`, { token: st })).data.videos.find((x) => !x.watched) || (await s.req('GET', `/courses/${cv._id}`, { token: st })).data.videos[0];
+  assert.ok(v, '課程要有影片');
+  assert.equal((await s.req('GET', `/courses/${cv._id}/videos`, { token: st })).status, 403, '學生不能使用管理用影片列表');
+  const low = await s.req('POST', `/courses/${cv._id}/videos/${v._id}/complete`, { token: st, body: { watchedSec: 5, durationSec: 100 } });
+  assert.notEqual(low.status, 200);
+  const okR = await s.req('POST', `/courses/${cv._id}/videos/${v._id}/complete`, { token: st, body: { watchedSec: 85, durationSec: 100 } });
+  assert.equal(okR.status, 200);
+  const course = (await s.req('GET', `/courses/${cv._id}`, { token: st })).data;
+  assert.ok(course.progress > 0);
+});
+
+test('LINE：簽章錯誤回 401；綁定碼 → 綁定 → 切換課程 → 提問', async () => {
+  const bad = await s.req('POST', '/line/webhook', { rawBody: '{"events":[]}', headers: { 'X-Line-Signature': 'bad' } });
+  assert.equal(bad.status, 401);
+  const body = JSON.stringify({ events: [] });
+  const sig = crypto.createHmac('sha256', 'focusflow-dev-line-secret').update(body).digest('base64');
+  const good = await s.req('POST', '/line/webhook', { rawBody: body, headers: { 'X-Line-Signature': sig } });
+  assert.equal(good.status, 200);
+
+  const U = `Utest${Date.now()}`;
+  const say = async (payload) => {
+    const r = await s.req('POST', '/dev/line/send', { body: { lineUserId: U, ...payload } });
+    assert.equal(r.status, 200);
+    const out = await s.waitFor(async () => {
+      const o = (await s.req('GET', `/dev/line/outbox?lineUserId=${U}&replyToken=${r.data.replyToken}`)).data;
+      return o.length ? o : null;
+    });
+    return out.flatMap((m) => m.messages);
+  };
+  const unbound = await say({ text: '什麼是過度擬合' });
+  assert.match(unbound[0].text, /綁定/);
+
+  const bt = await s.req('POST', '/line/bind-token', { token: st, body: { courseId: ai._id } });
+  assert.equal(bt.status, 200);
+  const bound = await say({ text: `綁定 ${bt.data.token}` });
+  assert.match(bound.map((m) => m.text).join(''), /綁定成功/);
+  assert.equal((await s.req('GET', '/line/status', { token: st })).data.bound, true);
+  const reuse = await say({ text: `綁定 ${bt.data.token}` });
+  assert.doesNotMatch(reuse.map((m) => m.text || '').join(''), /綁定成功/, '綁定碼只能用一次');
+
+  const menu = await say({ text: '切換課程' });
+  assert.equal(menu[0].type, 'template');
+  const switched = await say({ postbackData: `action=select_course&courseId=${cv._id}` });
+  assert.match(switched[0].text, /OpenCV/);
+  const answer = await say({ text: 'Canny 邊緣偵測的門檻值是什麼？' });
+  assert.match(answer.map((m) => m.text).join(''), /參考片段|課程|不足/);
+
+  const un = await s.req('DELETE', '/line/bind', { token: st });
+  assert.equal(un.status, 200);
+  assert.equal((await s.req('GET', '/line/status', { token: st })).data.bound, false);
+  await sleep(10);
+});
