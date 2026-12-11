@@ -262,12 +262,17 @@ async function geminiScript({ topic, evidence, versionNo, feedback, feedbackType
     '"visualMetaphors":[3 個 {"id","title","description"}]}',
     '規則：beats 恰好 8 段，依序為 開場提問、情境鋪陳、核心觀念、課堂例子、轉折與迷思、延伸說明、重點回顧、回到原影片；',
     '第 2～8 段 citations 至少一個且只能使用證據編號；subtitle 不超過 16 字；不可出現簡體字。',
-    '若證據中找不到可作為「轉折與迷思」的內容，只輸出 {"arcNotApplicable":true}。',
+    '「轉折與迷思」段可以使用證據中的注意事項、常見誤解、限制、例外或前後對比（例如「要注意…」「但是…」「不一定…」）。',
+    '只有證據完全沒有任何可對比或提醒的內容、連一段轉折都寫不出來時，才只輸出 {"arcNotApplicable":true}。',
   ].join('\n');
   const prompt = `主題：${topic}\n版本：${versionNo}${feedback ? `\n教師回饋（${feedbackType}）：${feedback}` : ''}\n\n凍結證據：\n${ev}`;
   const { text } = await gemini.generate({ system, prompt, json: true, temperature: 0.6 });
   let parsed;
-  try { parsed = JSON.parse(text); } catch { throw new AppError(502, 'SHORT_SCRIPT_PARSE_FAILED', '腳本格式無法解析'); }
+  // 模型偶爾會包上 ```json 區塊或前後多一句話：取第一個 { 到最後一個 } 再解析
+  const body = String(text || '').replace(/```(?:json)?/gi, '');
+  const from = body.indexOf('{');
+  const to = body.lastIndexOf('}');
+  try { parsed = JSON.parse(from >= 0 && to > from ? body.slice(from, to + 1) : body); } catch { throw new AppError(502, 'SHORT_SCRIPT_PARSE_FAILED', '腳本格式無法解析'); }
   if (parsed.arcNotApplicable) throw E.unprocessable('SHORT_SCRIPT_ARC_NOT_APPLICABLE', '證據中缺少可作為轉折的內容，不適用此敘事結構');
   return { ...parsed, selectedMetaphorId: null, disclosure: '影片若含 AI 生成畫面或數位分身，須加上全片常駐的 AI 標示', generator: `gemini:${config.ai.geminiAnswerModel}` };
 }

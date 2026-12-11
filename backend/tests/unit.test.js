@@ -114,3 +114,11 @@ describe('文字與向量工具', () => {
     assert.ok(Math.abs(Math.hypot(...n) - 1) < 1e-9);
   });
 });
+
+describe('AI 回答後處理', () => {
+  test('stripMarkdown 移除粗體、標題、行內程式碼，條列改為「・」', () => {
+    const { stripMarkdown } = require('../src/services/answerGeneration.service');
+    const out = stripMarkdown('根據課程：\n\n\n1. **增加資料量** [1]。\n* 很難解釋 [2]\n- 第三點\n## 標題\n用 `cv2.imread` 讀取');
+    assert.equal(out, '根據課程：\n\n1. 增加資料量 [1]。\n・很難解釋 [2]\n・第三點\n標題\n用 cv2.imread 讀取');
+  });
+});

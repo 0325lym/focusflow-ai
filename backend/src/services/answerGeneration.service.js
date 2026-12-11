@@ -25,6 +25,18 @@ function segLabel(seg) {
   return `《${seg.videoTitle || '影片'}》${formatSec(seg.startSec)}–${formatSec(seg.endSec)}`;
 }
 
+/** 網頁與 LINE 都以純文字顯示回答：移除模型偶爾仍會輸出的 Markdown 標記 */
+function stripMarkdown(text) {
+  return String(text || '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^(\s*)[*-]\s+/gm, '$1・')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 async function generateWithGemini({ question, segments, history }) {
   const ctx = segments.map((s, i) => `[${i + 1}] ${segLabel(s)}：${s.text}`).join('\n');
   const hist = (history || []).map((h) => `${h.role === 'user' ? '學生' : '助教'}：${truncate(h.content, 300)}`).join('\n');
@@ -36,10 +48,11 @@ async function generateWithGemini({ question, segments, history }) {
     '3. 片段只談到部分內容時，就現有內容回答並說明涵蓋範圍。',
     `4. 只有在所有片段都完全沒有提到問題主題時，才只回覆：「${NO_ANSWER}」`,
     '5. 回答精簡，以 3～6 個重點或 2～4 段為原則。',
+    '6. 只輸出純文字，不要使用 Markdown 符號（例如 **、#、`）；需要條列時每行用「1.」「2.」或「・」開頭。',
   ].join('\n');
   const prompt = `${hist ? `近期對話：\n${hist}\n\n` : ''}課程片段：\n${ctx}\n\n學生問題：${question}`;
   const { text, tokens } = await gemini.generate({ system, prompt, temperature: 0.2 });
-  const answer = text.trim();
+  const answer = stripMarkdown(text);
   if (isNoAnswerReply(answer)) return { status: 'no_match', answer: NO_ANSWER, used: [], tokens };
   const cited = new Set();
   for (const m of answer.matchAll(/\[(\d{1,2})\]/g)) {
@@ -115,4 +128,4 @@ async function generateAnswer({ question, retrievalQuery, segments, history }) {
   return generateWithTemplate({ question, retrievalQuery, segments, history });
 }
 
-module.exports = { generateAnswer, isNoAnswerReply, providerName, NO_ANSWER };
+module.exports = { generateAnswer, isNoAnswerReply, providerName, stripMarkdown, NO_ANSWER };

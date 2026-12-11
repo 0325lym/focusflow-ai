@@ -75,7 +75,7 @@ const config = {
     answerProvider: str('ANSWER_PROVIDER', 'auto'), // auto | gemini | template
     geminiEmbeddingModel: str('GEMINI_EMBEDDING_MODEL', 'gemini-embedding-001'),
     geminiEmbeddingDims: num('GEMINI_EMBEDDING_DIMS', 768),
-    geminiAnswerModel: str('GEMINI_ANSWER_MODEL', 'gemini-2.5-flash'),
+    geminiAnswerModel: str('GEMINI_ANSWER_MODEL', 'gemini-3.5-flash-lite'),
     localEmbeddingDims: 512,
     requestTimeoutMs: num('AI_TIMEOUT_MS', 45000),
   },

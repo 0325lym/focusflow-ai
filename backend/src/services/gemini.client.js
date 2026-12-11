@@ -8,7 +8,22 @@ const { AppError } = require('../utils/errors');
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
+// 429（每分鐘額度）與 5xx（服務忙碌）通常是暫時的，稍候重試；其他錯誤直接回報
+const RETRY_STATUS = new Set([429, 500, 503]);
+const RETRY_DELAYS_MS = [1500, 4000];
+
 async function call(path, body) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await callOnce(path, body);
+    } catch (err) {
+      if (!RETRY_STATUS.has(err.httpStatus) || attempt >= RETRY_DELAYS_MS.length) throw err;
+      await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
+    }
+  }
+}
+
+async function callOnce(path, body) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), config.ai.requestTimeoutMs);
   try {
@@ -21,7 +36,9 @@ async function call(path, body) {
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       const msg = json?.error?.message || `HTTP ${res.status}`;
-      throw new AppError(502, 'AI_PROVIDER_ERROR', `AI 服務呼叫失敗：${msg.slice(0, 200)}`);
+      const e = new AppError(502, 'AI_PROVIDER_ERROR', `AI 服務呼叫失敗：${msg.slice(0, 200)}`);
+      e.httpStatus = res.status;
+      throw e;
     }
     return json;
   } catch (err) {
