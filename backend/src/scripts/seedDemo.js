@@ -32,19 +32,73 @@ const DEMO_USERS = [
 
 const ENROLL = { ai: ['student', 'student2'], cv: ['student', 'student3'] };
 
-// 預先提問（回填到過去幾天，不占用今天的提問額度），讓儀表板、FAQ 與短影音候選主題有資料
+// 預先提問（回填到過去 1～14 天，不占用今天的提問額度），讓儀表板、提問熱區、FAQ 與短影音候選主題有資料。
+// 每門課集中幾個學生容易卡住的觀念（熱區才看得出高峰）；重複的題目會命中 FAQ 快取；最後幾題是課程沒講到的。
+// 每位學生同一天最多 2～3 題（每日上限 5 題）。
 const SAMPLE_QUESTIONS = [
-  { course: 'ai', who: 'student', q: '什麼是過度擬合？', daysAgo: 4 },
-  { course: 'ai', who: 'student2', q: '過度擬合要怎麼避免？', daysAgo: 4 },
-  { course: 'ai', who: 'student', q: '監督式學習和非監督式學習差在哪？', daysAgo: 3 },
-  { course: 'ai', who: 'student2', q: '為什麼深度學習像黑盒子？', daysAgo: 3 },
-  { course: 'ai', who: 'student', q: '大型語言模型的原理是什麼？', daysAgo: 2 },
-  { course: 'ai', who: 'student2', q: '什麼是 RAG？', daysAgo: 2 },
-  { course: 'ai', who: 'student2', q: '什麼是過度擬合？', daysAgo: 1 },
+  // AI 入門：過度擬合（第二講）
+  { course: 'ai', who: 'student', q: '什麼是過度擬合？', daysAgo: 13 },
+  { course: 'ai', who: 'student2', q: '過度擬合要怎麼避免？', daysAgo: 12 },
+  { course: 'ai', who: 'student2', q: '什麼是過度擬合？', daysAgo: 9 },
+  { course: 'ai', who: 'student', q: '為什麼訓練時表現很好，遇到新資料就變差？', daysAgo: 8 },
+  { course: 'ai', who: 'student', q: '過度擬合要怎麼避免？', daysAgo: 6 },
+  { course: 'ai', who: 'student2', q: '模型把訓練資料背起來是什麼意思？', daysAgo: 4 },
+  { course: 'ai', who: 'student', q: '什麼是過度擬合？', daysAgo: 2 },
+  // AI 入門：監督式與非監督式（第二講）
+  { course: 'ai', who: 'student', q: '監督式學習和非監督式學習差在哪？', daysAgo: 11 },
+  { course: 'ai', who: 'student2', q: '監督式學習的標籤是什麼？', daysAgo: 10 },
+  { course: 'ai', who: 'student', q: '分群屬於哪一種機器學習？', daysAgo: 7 },
+  { course: 'ai', who: 'student2', q: '監督式學習和非監督式學習差在哪？', daysAgo: 5 },
+  { course: 'ai', who: 'student2', q: '分類和迴歸有什麼不同？', daysAgo: 3 },
+  { course: 'ai', who: 'student', q: 'AlphaGo 是用哪一種學習方法？', daysAgo: 3 },
+  // AI 入門：反向傳播與黑盒子（第三講）
+  { course: 'ai', who: 'student', q: '反向傳播是怎麼調整權重的？', daysAgo: 12 },
+  { course: 'ai', who: 'student2', q: '學習率太大會怎麼樣？', daysAgo: 11 },
+  { course: 'ai', who: 'student', q: '為什麼深度學習像黑盒子？', daysAgo: 9 },
+  { course: 'ai', who: 'student2', q: '反向傳播是怎麼調整權重的？', daysAgo: 6 },
+  { course: 'ai', who: 'student', q: '梯度下降法是什麼？', daysAgo: 5 },
+  { course: 'ai', who: 'student2', q: '為什麼深度學習像黑盒子？', daysAgo: 2 },
+  { course: 'ai', who: 'student2', q: 'CNN 和 RNN 各自擅長處理什麼？', daysAgo: 1 },
+  // AI 入門：第一講、第四講
+  { course: 'ai', who: 'student2', q: 'AI 這個名詞是什麼時候提出來的？', daysAgo: 14 },
+  { course: 'ai', who: 'student', q: '弱人工智慧和強人工智慧差在哪？', daysAgo: 14 },
+  { course: 'ai', who: 'student2', q: '規則式系統有什麼缺點？', daysAgo: 8 },
+  { course: 'ai', who: 'student', q: '大型語言模型的原理是什麼？', daysAgo: 10 },
+  { course: 'ai', who: 'student2', q: '注意力機制是什麼？', daysAgo: 13 },
+  { course: 'ai', who: 'student2', q: '什麼是 RAG？', daysAgo: 7 },
+  { course: 'ai', who: 'student', q: '生成式 AI 的幻覺是什麼？', daysAgo: 4 },
+  { course: 'ai', who: 'student', q: '什麼是模型崩潰？', daysAgo: 1 },
+  // AI 入門：課程沒講到
+  { course: 'ai', who: 'student2', q: '老師的辦公室在哪裡？', daysAgo: 12 },
   { course: 'ai', who: 'student', q: '期末考會考哪些範圍？', daysAgo: 1 },
-  { course: 'cv', who: 'student', q: '為什麼 OpenCV 讀進來的顏色怪怪的？', daysAgo: 3 },
-  { course: 'cv', who: 'student3', q: 'Canny 的兩個門檻值是做什麼的？', daysAgo: 2 },
-  { course: 'cv', who: 'student3', q: '怎麼用 OpenCV 做人臉偵測？', daysAgo: 1 },
+
+  // OpenCV：BGR 顏色與顯示（第一講）
+  { course: 'cv', who: 'student', q: '為什麼 OpenCV 讀進來的顏色怪怪的？', daysAgo: 12 },
+  { course: 'cv', who: 'student3', q: 'BGR 和 RGB 差在哪？', daysAgo: 10 },
+  { course: 'cv', who: 'student3', q: '為什麼 OpenCV 讀進來的顏色怪怪的？', daysAgo: 6 },
+  { course: 'cv', who: 'student', q: '用 matplotlib 顯示影像顏色不對怎麼辦？', daysAgo: 5 },
+  { course: 'cv', who: 'student3', q: 'imshow 的視窗為什麼一閃就關掉？', daysAgo: 13 },
+  { course: 'cv', who: 'student', q: '怎麼開啟電腦的攝影機？', daysAgo: 11 },
+  // OpenCV：Canny 與濾波（第三講）
+  { course: 'cv', who: 'student3', q: 'Canny 的兩個門檻值是做什麼的？', daysAgo: 11 },
+  { course: 'cv', who: 'student', q: 'Canny 的兩個門檻值是做什麼的？', daysAgo: 8 },
+  { course: 'cv', who: 'student3', q: '椒鹽雜訊要用哪一種濾波？', daysAgo: 7 },
+  { course: 'cv', who: 'student', q: '做 Canny 之前為什麼要先模糊？', daysAgo: 4 },
+  { course: 'cv', who: 'student3', q: 'Canny 的兩個門檻值是做什麼的？', daysAgo: 3 },
+  { course: 'cv', who: 'student', q: 'Sobel 運算子是什麼？', daysAgo: 13 },
+  // OpenCV：人臉偵測（第四講）
+  { course: 'cv', who: 'student3', q: '怎麼用 OpenCV 做人臉偵測？', daysAgo: 9 },
+  { course: 'cv', who: 'student', q: 'Haar 分類器有什麼缺點？', daysAgo: 6 },
+  { course: 'cv', who: 'student3', q: 'minNeighbors 要怎麼設定？', daysAgo: 4 },
+  { course: 'cv', who: 'student', q: '怎麼用 OpenCV 做人臉偵測？', daysAgo: 2 },
+  { course: 'cv', who: 'student3', q: '偵測到人臉之後怎麼畫出方框？', daysAgo: 1 },
+  // OpenCV：色彩空間與二值化（第二講）
+  { course: 'cv', who: 'student3', q: 'HSV 適合用來做什麼？', daysAgo: 12 },
+  { course: 'cv', who: 'student', q: '光線不均勻時二值化要怎麼做？', daysAgo: 9 },
+  { course: 'cv', who: 'student3', q: 'Otsu 二值化是什麼？', daysAgo: 2 },
+  { course: 'cv', who: 'student3', q: '灰階影像的像素值範圍是多少？', daysAgo: 8 },
+  // OpenCV：課程沒講到
+  { course: 'cv', who: 'student3', q: '這門課的作業要怎麼繳交？', daysAgo: 5 },
 ];
 
 /** 依中文語速（約每秒 4.2 字）為每句產生時間軸 */
@@ -121,13 +175,15 @@ async function createVideo(db, course, teacher, v, index) {
 async function seedQuestions(db, users, courses, log) {
   const qa = require('../services/qa.service');
   let answered = 0;
-  for (const item of SAMPLE_QUESTIONS) {
+  // 依時間先後提問：同一題第二次問才會命中第一次存下的 FAQ 快取
+  const ordered = SAMPLE_QUESTIONS.map((item, i) => ({ ...item, i })).sort((a, b) => b.daysAgo - a.daysAgo || a.i - b.i);
+  for (const item of ordered) {
     const user = db.users.findById(users[item.who]._id);
     const course = courses[item.course];
     const beforeLogs = new Set(db.usageLogs.scan({ type: 'ask' }).map((e) => e._id));
     try {
       const r = await qa.ask(user, { courseId: course._id, question: item.q, channel: 'web' });
-      const when = daysAgoIso(item.daysAgo, 19 + (answered % 4), (answered * 7) % 60);
+      const when = daysAgoIso(item.daysAgo, 18 + (item.i % 5), (item.i * 7) % 60);
       if (r.questionId) db.questions.restamp(r.questionId, when);
       for (const e of db.usageLogs.scan({ type: 'ask' })) if (!beforeLogs.has(e._id)) db.usageLogs.restamp(e._id, when);
       if (r.status === 'answered') answered += 1;
@@ -209,8 +265,17 @@ async function ensureBaseline({ log = () => {}, reset = false } = {}) {
     });
   }
 
-  const answered = await seedQuestions(db, users, courses, log);
-  const script = await seedShortScript(db, teacher, courses.ai, log);
+  // 示範資料一律用本機模板產生：連續幾十次請求容易撞到 Gemini 免費額度上限，也確保 demo 一定有事先產生好的短影音腳本
+  const useGemini = config.ai.useGeminiAnswer;
+  config.ai.useGeminiAnswer = false;
+  let answered;
+  let script;
+  try {
+    answered = await seedQuestions(db, users, courses, log);
+    script = await seedShortScript(db, teacher, courses.ai, log);
+  } finally {
+    config.ai.useGeminiAnswer = useGemini;
+  }
 
   db.feedbacks.insert({
     userId: users.student2._id, role: 'student', category: 'ui', severity: 'low',
