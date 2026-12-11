@@ -46,8 +46,10 @@ cd backend; npm start
 | 教師 | teacher@focusflow.local | Teacher1234 | 有「AI 入門」「OpenCV」兩門課 |
 | 教師 | teacher2@focusflow.local | Teacher1234 | 有一門草稿課程 |
 | 學生 | student@focusflow.local | Student1234 | 修兩門課，有提問紀錄 |
-| 學生 | student2@focusflow.local | Student1234 | |
+| 學生 | student2@focusflow.local | Student1234 | 只修 AI 入門 |
 | 學生 | student3@focusflow.local | Student1234 | 只修 OpenCV |
+
+示範資料包含約 50 題回填到過去兩週的學生提問，讓儀表板、提問熱區與 FAQ 有內容。要給別人展示時，照 [docs/demo-script.md](docs/demo-script.md) 的流程與檢查清單走。
 
 ## 功能
 
@@ -59,9 +61,12 @@ cd backend; npm start
   - 每題 50 字以內
   - 回答附參考片段，點一下就跳到影片時間點
   - 可以接著追問（帶入前文）
+  - 「🔍 檢索過程」：展開看這題用了哪些關鍵詞、各片段的 cosine 相似度、關鍵詞命中與總分，以及最後採用哪幾段
   - 每日提問上限與剩餘次數
   - 失敗可重試
 - 熱門問題 FAQ：相同或相似的問題直接用快取回答
+- 影片重點摘要：每支影片 3～5 個重點，各附時間點，點了就跳（有 Gemini 時由 Gemini 整理，否則從片段擷取代表句）
+- 提問熱區：播放器下方標出同學最常問的段落，顏色越深越多人問
 - LINE 綁定：在網頁產生綁定碼或 QR Code
   - LINE 上可以提問、切換課程、解除綁定
   - 提問次數與網頁合併計算
@@ -82,6 +87,8 @@ cd backend; npm start
   - 失敗時顯示原因，補上逐字稿後自動重新處理
   - 影片可掛載到其他課程，或取消掛載
 - 學生提問紀錄與提問情形統計
+- 課程預覽：用學生的畫面檢視課程（影片、重點摘要、AI 助教），並看到提問熱區。點熱區列出學生在該段問了什麼（不顯示是誰問的）；老師自己預覽時的提問不算進熱區
+- 教學儀表板的「最常被引用的影片」可以直接點進該影片的預覽
 - 短影音：
   - 從學生常問的主題挑候選
   - 系統凍結證據片段後生成 8 段腳本，引用只能來自這些證據
@@ -116,6 +123,7 @@ cd backend; npm start
 | 變數 | 說明 |
 | --- | --- |
 | `GEMINI_API_KEY` | 設定後改用 Gemini 向量與回答（`EMBEDDING_PROVIDER`、`ANSWER_PROVIDER` 可個別指定） |
+| `GEMINI_ANSWER_MODEL` | 回答、重點摘要與短影音腳本使用的模型，預設 `gemini-3.5-flash-lite` |
 | `DAILY_ASK_LIMIT` | 每位學生每日提問次數，預設 5，`-1` 為不限 |
 | `LINE_CHANNEL_SECRET` / `LINE_CHANNEL_ACCESS_TOKEN` | 正式 LINE Bot。Webhook 網址為 `/api/v1/line/webhook` |
 | `SMTP_HOST` 等 | 寄送密碼重設信 |
@@ -145,7 +153,7 @@ GitHub Pages 只能放靜態檔案，所以展示版把整個後端打包成 Ser
   - Express 和 multer 改成精簡版
   - `crypto` 改用純 JS 的 SHA-256 與 HMAC
   - 影片處理 worker 改在同一個程序裡執行
-- 每位訪客的資料只存在自己的瀏覽器，彼此看不到。左下角「展示版」可以重置資料
+- 每位訪客的資料只存在自己的瀏覽器，彼此看不到。左下角「展示版」可以重置資料。之前開過展示版的瀏覽器要重置一次，才會看到新的示範資料（約 50 題提問、提問熱區、重點摘要）
 - AI 一律使用本機模板回答。LINE 和寄信請用側邊欄的「LINE 模擬器」與「開發信箱」。上傳影片上限 50 MB，且不支援語音轉錄，請附上字幕檔
 - 需要支援 Service Worker 的瀏覽器。部分瀏覽器的無痕模式無法使用
 
