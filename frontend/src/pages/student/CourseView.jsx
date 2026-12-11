@@ -120,7 +120,8 @@ export default function CourseView({ manage = false }) {
     setSummary({ data: null, error: null });
     get(`/courses/${courseId}/videos/${videoId}/heatmap`).then((d) => alive && setHeat({ data: d, error: null })).catch((e) => alive && setHeat({ data: null, error: e }));
     get(`/courses/${courseId}/videos/${videoId}/summary`).then((d) => alive && setSummary({ data: d, error: null })).catch((e) => alive && setSummary({ data: null, error: e }));
-    post(`/courses/${courseId}/videos/${videoId}/open`).catch(() => {});
+    // 教師預覽不記錄學習進度
+    if (!manage) post(`/courses/${courseId}/videos/${videoId}/open`).catch(() => {});
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoId, courseId]);
@@ -144,7 +145,7 @@ export default function CourseView({ manage = false }) {
       for (let s = Math.floor(w.prev); s < Math.floor(t); s += 1) w.secs.add(s);
     }
     w.prev = t;
-    if (!dur) return;
+    if (!dur || manage) return;
     const pct = Math.min(100, Math.round((w.secs.size / dur) * 100));
     setWatchedPct(pct);
     if (!w.done && !w.sending && w.secs.size >= dur * 0.8) {
@@ -157,7 +158,7 @@ export default function CourseView({ manage = false }) {
         })
         .catch(() => { w.sending = false; });
     }
-  }, [dur, courseId, videoId, toast, course]);
+  }, [dur, courseId, videoId, toast, course, manage]);
 
   const selectVideo = (id, t = 0, jump = false) => {
     const next = new URLSearchParams(params);

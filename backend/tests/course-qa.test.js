@@ -274,3 +274,41 @@ test('教師首頁「最常被引用的影片」附上可預覽的課程', async
     assert.ok(c.videos.some((v) => v._id === m.videoId));
   }
 });
+
+test('重點摘要：Gemini 暫時失敗時先用擷取式，冷卻 10 分鐘後再試 Gemini', async () => {
+  const config = require('../src/config');
+  const gemini = require('../src/services/gemini.client');
+  const { getDb } = require('../src/db');
+  const db = getDb();
+  const course = (await s.req('GET', '/courses', { token: tt })).data[0];
+  const vid = (await s.req('GET', `/courses/${course._id}`, { token: tt })).data.videos[0]._id;
+  const url = `/courses/${course._id}/videos/${vid}/summary`;
+  const segCount = db.segments.count({ videoId: vid });
+  const want = segCount < 3 ? segCount : Math.min(5, Math.max(3, Math.round(segCount / 2)));
+  const orig = gemini.generate;
+  let calls = 0;
+  db.videos.update(vid, { summary: null });
+  config.ai.useGeminiAnswer = true;
+  try {
+    gemini.generate = async () => { calls += 1; throw new Error('503 服務忙碌'); };
+    assert.equal((await s.req('GET', url, { token: tt })).data.provider, 'extractive');
+    assert.equal(calls, 1);
+
+    gemini.generate = async ({ prompt }) => {
+      calls += 1;
+      const starts = [...prompt.matchAll(/^\[([\d.]+)\]/gm)].map((m) => Number(m[1])).slice(0, want);
+      return { text: JSON.stringify(starts.map((st, i) => ({ title: `重點${i + 1}`, text: `第 ${i + 1} 個重點`, startSec: st }))) };
+    };
+    assert.equal((await s.req('GET', url, { token: tt })).data.provider, 'extractive', '冷卻期間沿用擷取式');
+    assert.equal(calls, 1, '冷卻期間不重打 Gemini');
+
+    db.videos.update(vid, (d) => { d.summary.retryAt = new Date(Date.now() - 1000).toISOString(); });
+    const r = (await s.req('GET', url, { token: tt })).data;
+    assert.match(r.provider, /^gemini:/);
+    assert.equal(r.points.length, want);
+    assert.equal(calls, 2);
+  } finally {
+    gemini.generate = orig;
+    config.ai.useGeminiAnswer = false;
+  }
+});

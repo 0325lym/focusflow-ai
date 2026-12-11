@@ -17,6 +17,8 @@ const MIN_POINTS = 3;
 const MAX_POINTS = 5;
 const MAX_TEXT = 60;
 const MAX_TITLE = 12;
+// 設定了 Gemini 但這次失敗（或快取是沒有金鑰時產生的擷取式）：先用擷取式，過了這段時間再試一次 Gemini
+const GEMINI_RETRY_MS = 10 * 60 * 1000;
 const EXAMPLE_RE = /^(例如|比如|譬如|像是|舉例|舉個例子|最常見的例子)/;
 
 function pointCount(n) {
@@ -93,17 +95,24 @@ async function buildSummary(segments) {
   return { points: extractiveSummary(segments), provider: 'extractive' };
 }
 
+function reusable(cached, segmentCount) {
+  if (!cached || cached.segmentCount !== segmentCount) return false;
+  if (!config.ai.useGeminiAnswer || String(cached.provider).startsWith('gemini:')) return true;
+  return !!cached.retryAt && Date.parse(cached.retryAt) > Date.now();
+}
+
 async function summaryFor(user, courseId, videoId) {
   const course = access.assertCanReadCourse(user, courseId);
   if (!isValidId(videoId) || !(course.videoIds || []).includes(videoId)) throw E.forbidden('VIDEO_NOT_IN_COURSE', '影片不屬於此課程');
   const db = getDb();
   const segments = db.segments.find({ videoId }, { sort: { order: 1 } });
   const cached = db.videos.findById(videoId)?.summary;
-  if (cached && cached.segmentCount === segments.length) {
+  if (reusable(cached, segments.length)) {
     return { points: cached.points, provider: cached.provider, generatedAt: cached.generatedAt };
   }
   const { points, provider } = await buildSummary(segments);
-  const summary = { points, provider, segmentCount: segments.length, generatedAt: new Date().toISOString() };
+  const summary = { points, provider, segmentCount: segments.length, generatedAt: new Date().toISOString(), retryAt: null };
+  if (config.ai.useGeminiAnswer && provider === 'extractive') summary.retryAt = new Date(Date.now() + GEMINI_RETRY_MS).toISOString();
   db.videos.update(videoId, { summary });
   return { points, provider, generatedAt: summary.generatedAt };
 }
