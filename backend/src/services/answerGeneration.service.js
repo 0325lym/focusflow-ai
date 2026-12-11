@@ -128,4 +128,4 @@ async function generateAnswer({ question, retrievalQuery, segments, history }) {
   return generateWithTemplate({ question, retrievalQuery, segments, history });
 }
 
-module.exports = { generateAnswer, isNoAnswerReply, providerName, stripMarkdown, NO_ANSWER };
+module.exports = { generateAnswer, isNoAnswerReply, providerName, stripMarkdown, DEFINITION_RE, INTRO_RE, NO_ANSWER };

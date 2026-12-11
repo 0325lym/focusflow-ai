@@ -11,6 +11,7 @@ const faqCache = require('../services/faqCache.service');
 const access = require('../services/courseAccess.service');
 const qa = require('../services/qa.service');
 const heatmap = require('../services/heatmap.service');
+const summary = require('../services/summary.service');
 
 const r = express.Router();
 r.use('/courses', authenticate);
@@ -55,6 +56,7 @@ r.post('/courses/:courseId/videos/:videoId/open', ah(async (req, res) => ok(res,
 r.post('/courses/:courseId/videos/:videoId/complete', ah(async (req, res) => ok(res, courses.recordComplete(req.user, req.params.courseId, req.params.videoId, req.body || {}))));
 r.get('/courses/:courseId/videos/:videoId/transcript', ah(async (req, res) => ok(res, courses.transcript(req.user, req.params.courseId, req.params.videoId))));
 r.get('/courses/:courseId/videos/:videoId/heatmap', ah(async (req, res) => ok(res, heatmap.heatmapFor(req.user, req.params.courseId, req.params.videoId))));
+r.get('/courses/:courseId/videos/:videoId/summary', ah(async (req, res) => ok(res, await summary.summaryFor(req.user, req.params.courseId, req.params.videoId))));
 
 // FAQ 快取
 r.get('/courses/:courseId/faqs', manager, ah(async (req, res) => {

@@ -162,3 +162,36 @@ describe('提問熱區', () => {
     assert.equal(h.bins[0].questions[0].question, 'Q24');
   });
 });
+
+describe('影片重點摘要', () => {
+  const demo = require('../src/scripts/demoContent');
+  const toSegments = (sentences, per) => {
+    const segs = [];
+    for (let i = 0; i + per <= sentences.length; i += per) segs.push({ startSec: i * 10, endSec: i * 10 + per * 10, text: sentences.slice(i, i + per).join('') });
+    return segs;
+  };
+
+  test('extractiveSummary：點數、時間對齊片段、略過開場白、字數上限', () => {
+    const { extractiveSummary } = require('../src/services/summary.service');
+    const segs = toSegments(demo[0].videos[1].sentences.slice(0, 12), 2);
+    assert.equal(segs.length, 6);
+    const points = extractiveSummary(segs);
+    assert.equal(points.length, 3);
+    const starts = new Set(segs.map((x) => x.startSec));
+    assert.ok(points.every((p) => starts.has(p.startSec)));
+    assert.deepEqual(points.map((p) => p.startSec), [...points.map((p) => p.startSec)].sort((a, b) => a - b));
+    assert.ok(points.every((p) => !/^(上一講|今天|這一講)/.test(p.text)), JSON.stringify(points));
+    assert.ok(points.every((p) => p.text && [...p.text].length <= 60));
+    assert.ok(points.every((p) => p.title === ''));
+  });
+
+  test('extractiveSummary：片段少於 3 個時每段一點，沒有片段回傳空陣列，片段多時最多 5 點', () => {
+    const { extractiveSummary } = require('../src/services/summary.service');
+    const all = toSegments(demo[0].videos[2].sentences, 1);
+    assert.equal(extractiveSummary(all.slice(0, 2)).length, 2);
+    assert.deepEqual(extractiveSummary([]), []);
+    assert.equal(extractiveSummary(all.slice(0, 7)).length, 4);
+    assert.ok(all.length >= 12);
+    assert.equal(extractiveSummary(all).length, 5);
+  });
+});

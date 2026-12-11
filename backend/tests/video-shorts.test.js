@@ -49,10 +49,15 @@ test('無字幕且未設定語音轉錄 → 失敗；補上逐字稿後自動重
   assert.ok(failed.processing.error);
   const tf = new FormData();
   tf.append('transcript', new Blob(['[00:03] 形態學運算包含侵蝕與膨脹。\n[00:15] 開運算是先侵蝕再膨脹，可以去除小雜點。'], { type: 'text/plain' }), '形態學.txt');
+  s.getDb().videos.update(vid, (d) => { d.summary = { points: [{ title: '', text: '舊摘要', startSec: 0, endSec: 1 }], provider: 'extractive', segmentCount: 0, generatedAt: '2026-01-01T00:00:00.000Z' }; });
   const att = await s.req('POST', `/videos/${vid}/transcript`, { token: tt, form: tf });
   assert.equal(att.status, 200);
   const ok = await s.waitFor(async () => { const v = await videoStatus(vid); return v.processing.status === 'completed' ? v : null; });
   assert.ok(ok.segmentCount >= 1);
+  assert.equal(s.getDb().videos.findById(vid).summary, null, '重新切段後摘要快取應清除');
+  const sum = await s.req('GET', `/courses/${cv._id}/videos/${vid}/summary`, { token: tt });
+  assert.equal(sum.status, 200);
+  assert.equal(s.getDb().videos.findById(vid).summary.segmentCount, ok.segmentCount);
   const again = await s.req('POST', `/videos/${vid}/retry`, { token: tt });
   assert.equal(again.status, 409, '已完成的影片不可重試');
 

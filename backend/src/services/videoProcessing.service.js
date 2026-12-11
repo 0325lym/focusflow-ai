@@ -66,7 +66,8 @@ function publishSegments(videoId, { segments, contract: ctr }) {
       });
     });
   });
-  return db.videos.update(videoId, { segmentCount: segments.length });
+  // 片段換了，舊的重點摘要就對不上，清除後在下次查看時重算
+  return db.videos.update(videoId, { segmentCount: segments.length, summary: null });
 }
 
 function afterComplete(video) {

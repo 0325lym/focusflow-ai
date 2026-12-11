@@ -245,3 +245,21 @@ test('熱區：學生只拿到次數，老師看得到提問，無權限者 403�
   assert.equal((await s.req('GET', path, { token: tt })).data.total, before);
   assert.equal((await s.req('GET', `/courses/${ai._id}/videos/${detail.videos[0]._id}x/heatmap`, { token: tt })).status, 403);
 });
+
+test('重點摘要：學生可讀並快取，片段數改變就重算，無權限者 403', async () => {
+  const detail = (await s.req('GET', `/courses/${ai._id}`, { token: st })).data;
+  const vid = detail.videos[0]._id;
+  const path = `/courses/${ai._id}/videos/${vid}/summary`;
+  const first = await s.req('GET', path, { token: st });
+  assert.equal(first.status, 200);
+  const segCount = s.getDb().segments.count({ videoId: vid });
+  assert.equal(first.data.points.length, segCount < 3 ? segCount : Math.min(5, Math.max(3, Math.round(segCount / 2))));
+  assert.equal(first.data.provider, 'extractive');
+  const second = await s.req('GET', path, { token: st });
+  assert.equal(second.data.generatedAt, first.data.generatedAt);
+  s.getDb().videos.update(vid, (d) => { d.summary = { ...d.summary, segmentCount: 999, points: [{ title: '', text: '舊的', startSec: 0, endSec: 1 }] }; });
+  const third = await s.req('GET', path, { token: st });
+  assert.notEqual(third.data.points[0].text, '舊的');
+  const st3 = await s.login(...DEMO.student3);
+  assert.equal((await s.req('GET', path, { token: st3 })).status, 403);
+});
