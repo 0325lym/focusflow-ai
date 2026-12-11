@@ -122,3 +122,43 @@ describe('AI 回答後處理', () => {
     assert.equal(out, '根據課程：\n\n1. 增加資料量 [1]。\n・很難解釋 [2]\n・第三點\n標題\n用 cv2.imread 讀取');
   });
 });
+
+describe('提問熱區', () => {
+  test('buildHeatmap：重疊時段計數、同題同段只算一次、超出長度夾到最後一格', () => {
+    const { buildHeatmap } = require('../src/services/heatmap.service');
+    const qs = [
+      { _id: 'a', question: 'A', createdAt: '2026-12-01T00:00:00Z', sources: [{ videoId: 'v', startSec: 0, endSec: 10 }, { videoId: 'v', startSec: 5, endSec: 12 }] },
+      { _id: 'b', question: 'B', createdAt: '2026-12-02T00:00:00Z', sources: [{ videoId: 'v', startSec: 95, endSec: 130 }] },
+      { _id: 'c', question: 'C', createdAt: '2026-12-03T00:00:00Z', sources: [{ videoId: 'other', startSec: 0, endSec: 10 }] },
+    ];
+    const h = buildHeatmap({ questions: qs, videoId: 'v', durationSec: 100, binCount: 10, includeQuestions: true });
+    assert.equal(h.bins.length, 10);
+    assert.equal(h.binSec, 10);
+    assert.equal(h.bins[0].count, 1);
+    assert.equal(h.bins[1].count, 1);
+    assert.equal(h.bins[9].count, 1);
+    assert.equal(h.total, 2);
+    assert.equal(h.max, 1);
+    assert.deepEqual(h.bins[0].questions.map((q) => q.question), ['A']);
+    assert.deepEqual(Object.keys(h.bins[0].questions[0]).sort(), ['askedAt', 'question']);
+    assert.equal(buildHeatmap({ questions: qs, videoId: 'v', durationSec: 100, binCount: 10 }).bins[0].questions, undefined);
+  });
+
+  test('buildHeatmap：長度為 0、來源時間是負數或 NaN 都不產生錯誤的格', () => {
+    const { buildHeatmap } = require('../src/services/heatmap.service');
+    const h = buildHeatmap({ questions: [{ _id: 'x', question: 'X', createdAt: '2026-12-01T00:00:00Z', sources: [{ videoId: 'v', startSec: -5, endSec: NaN }] }], videoId: 'v', durationSec: 0, binCount: 4 });
+    assert.equal(h.bins.length, 4);
+    assert.ok(h.bins.every((b) => Number.isFinite(b.startSec) && Number.isFinite(b.endSec) && Number.isFinite(b.count)));
+    assert.equal(h.bins[0].count, 1);
+    assert.equal(h.total, 1);
+  });
+
+  test('buildHeatmap：每格提問新到舊，最多 20 筆', () => {
+    const { buildHeatmap } = require('../src/services/heatmap.service');
+    const qs = Array.from({ length: 25 }, (_, i) => ({ _id: `q${i}`, question: `Q${i}`, createdAt: new Date(Date.UTC(2026, 11, 1, 0, i)).toISOString(), sources: [{ videoId: 'v', startSec: 0, endSec: 1 }] }));
+    const h = buildHeatmap({ questions: qs, videoId: 'v', durationSec: 40, binCount: 4, includeQuestions: true });
+    assert.equal(h.bins[0].count, 25);
+    assert.equal(h.bins[0].questions.length, 20);
+    assert.equal(h.bins[0].questions[0].question, 'Q24');
+  });
+});

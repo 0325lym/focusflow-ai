@@ -223,3 +223,25 @@ test('追問判斷：完整的新問題不黏上前一題，代名詞或太短�
   assert.match(t.retrievalQuery, /過度擬合/);
   assert.equal((await say('為什麼？')).contextualized, true);
 });
+
+test('熱區：學生只拿到次數，老師看得到提問，無權限者 403，老師提問不計入', async () => {
+  const detail = (await s.req('GET', `/courses/${ai._id}`, { token: st })).data;
+  const vid = detail.videos[1]._id; // 第二講：機器學習的三種類型（示範提問最多）
+  const path = `/courses/${ai._id}/videos/${vid}/heatmap`;
+  const asStudent = await s.req('GET', path, { token: st });
+  assert.equal(asStudent.status, 200);
+  assert.equal(asStudent.data.bins.length, 40);
+  assert.ok(asStudent.data.total > 0);
+  assert.ok(asStudent.data.bins.every((b) => b.questions === undefined));
+  const asTeacher = await s.req('GET', path, { token: tt });
+  assert.equal(asTeacher.status, 200);
+  assert.ok(asTeacher.data.bins.filter((b) => b.count > 0).every((b) => b.questions.length > 0));
+  const st3 = await s.login(...DEMO.student3);
+  assert.equal((await s.req('GET', path, { token: st3 })).status, 403);
+  const t2 = await s.login(...DEMO.teacher2);
+  assert.equal((await s.req('GET', path, { token: t2 })).status, 403);
+  const before = asTeacher.data.total;
+  await s.req('POST', '/qa/ask', { token: tt, body: { courseId: ai._id, question: '監督式學習和非監督式學習差在哪？' } });
+  assert.equal((await s.req('GET', path, { token: tt })).data.total, before);
+  assert.equal((await s.req('GET', `/courses/${ai._id}/videos/${detail.videos[0]._id}x/heatmap`, { token: tt })).status, 403);
+});
