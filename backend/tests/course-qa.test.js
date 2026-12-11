@@ -210,3 +210,16 @@ test('對話訊息帶 trace，重新載入仍在', async () => {
   assert.equal(reply.trace.mode, 'retrieval');
   assert.ok(reply.trace.candidates.length > 0);
 });
+
+test('追問判斷：完整的新問題不黏上前一題，代名詞或太短的問題才補主題', async () => {
+  await unlimited(DEMO.student[0]);
+  const conv = await s.req('POST', '/conversations', { token: st, body: { courseId: ai._id } });
+  const say = async (content) => (await s.req('POST', `/conversations/${conv.data._id}/messages`, { token: st, body: { content } })).data.assistantMessage.trace;
+  await say('反向傳播是怎麼調整權重的？');
+  assert.equal((await say('為什麼深度學習像黑盒子？')).contextualized, false);
+  assert.equal((await say('過度擬合要怎麼避免？')).contextualized, false);
+  const t = await say('那要怎麼解決？');
+  assert.equal(t.contextualized, true);
+  assert.match(t.retrievalQuery, /過度擬合/);
+  assert.equal((await say('為什麼？')).contextualized, true);
+});

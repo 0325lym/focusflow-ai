@@ -581,3 +581,27 @@ details > summary { cursor: pointer; }
 .demo-badge-accounts { color: var(--muted); overflow-wrap: anywhere; }
 .demo-badge-actions { display: flex; gap: .5rem; margin-top: .6rem; }
 @media (max-width: 900px) { .demo-badge { bottom: 8px; left: 8px; } }
+
+/* ---------- 檢索過程面板 ---------- */
+.trace { width: 100%; }
+.trace-toggle { font-size: .82rem; }
+.trace-body { margin-top: .35rem; border: 1px dashed var(--brand-100); background: #fbfbff; border-radius: 10px; padding: .55rem .6rem; display: flex; flex-direction: column; gap: .4rem; font-size: .85rem; }
+.trace-line { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.trace-chip { font-size: .75rem; padding: .1rem .5rem; }
+.trace-formula { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; background: var(--brand-50); color: var(--brand-600); border-radius: 6px; padding: .3rem .5rem; }
+.trace-list { display: flex; flex-direction: column; gap: .3rem; }
+.trace-row { display: flex; gap: .45rem; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: .4rem .5rem; cursor: pointer; font: inherit; color: var(--ink); }
+.trace-row:hover { border-color: var(--brand); }
+.trace-row.used { border-color: #a7f3d0; background: var(--green-50); }
+.trace-rank { flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--line-2); color: var(--ink-2); font-size: .75rem; display: grid; place-items: center; }
+.trace-row.used .trace-rank { background: var(--green); color: #fff; }
+.trace-main { display: flex; flex-direction: column; gap: .15rem; min-width: 0; flex: 1; }
+.trace-src { display: flex; align-items: center; gap: .35rem; font-size: .8rem; }
+.trace-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trace-time { color: var(--brand); flex: none; }
+.trace-used { flex: none; color: var(--green); font-weight: 600; font-size: .75rem; margin-left: auto; }
+.trace-preview { color: var(--muted); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trace-metrics { display: flex; flex-wrap: wrap; gap: .25rem .7rem; font-size: .75rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.trace-metric { display: inline-flex; align-items: center; gap: .3rem; }
+.trace-bar { display: inline-block; width: 46px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.trace-bar > span { display: block; height: 100%; background: var(--brand); }

@@ -76,11 +76,14 @@ function precheck(user, courseId, question) {
 }
 
 // ---------------- 追問句補主題（contextualQuestion） ----------------
-const FOLLOW_UP = /^(那|那它|那這|那他|它|他|她|這個|那個|這些|那些|其|此|上述|剛剛|前面|還有|然後|所以|為什麼|為何|怎麼|如何|差別|有什麼)|它|它們|這個|那個|上面|剛才|前述/;
+// 指代前文（「那…」「它…」「這個…」）一定是追問；其他問題只有在自己幾乎沒有關鍵詞時（「為什麼？」「差別在哪？」）才補上前一題主題，
+// 避免「為什麼深度學習像黑盒子？」這種完整的新問題被混進上一題的關鍵詞
+const REFERS_BACK = /^(那|那它|那這|那他|它|他|她|這個|那個|這些|那些|其|此|上述|剛剛|前面|還有|然後|所以)|它|它們|這個|那個|上面|剛才|前述/;
+const MIN_OWN_TERMS = 2;
 function contextualize(question, history) {
   const lastUser = [...(history || [])].reverse().find((h) => h.role === 'user');
   if (!lastUser) return question;
-  if (charLength(question) <= 12 || FOLLOW_UP.test(question)) return `${lastUser.content} ${question}`;
+  if (REFERS_BACK.test(question) || keyTerms(question).length < MIN_OWN_TERMS) return `${lastUser.content} ${question}`;
   return question;
 }
 

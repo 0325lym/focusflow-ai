@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { get, post, qs } from '../api';
 import { fmtSec, fmtRelative, charLen, Spinner, useToast } from '../ui';
+import TracePanel from './TracePanel';
 
 const SUGGESTIONS = ['這堂課的重點是什麼？', '可以舉個例子說明嗎？', '這個名詞是什麼意思？'];
 
@@ -199,6 +200,7 @@ export default function QAPanel({ courseId, courseVideoIds, onJump, maxLen = 50 
                   {m.sources.map((s, i) => <SourceCard key={`${s.segmentId}-${i}`} s={s} i={i} playable={playable(s)} onJump={onJump} />)}
                 </div>
               )}
+              <TracePanel trace={m.trace} onJump={(c) => playable(c) && onJump(c)} />
             </div>
           )
         ))}
