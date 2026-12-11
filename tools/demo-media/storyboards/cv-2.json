@@ -1,0 +1,54 @@
+{
+  "stamp": "d55409fa6f84",
+  "source": "gemini:gemini-3.5-flash-lite",
+  "scenes": [
+    {
+      "layout": "code",
+      "title": "色彩空間轉換",
+      "items": [
+        {
+          "at": 1,
+          "label": "轉灰階",
+          "text": "使用 cv2.cvtColor 搭配 COLOR_BGR2GRAY"
+        },
+        {
+          "at": 3,
+          "label": "HSV 空間",
+          "text": "代表色相、飽和度和明度"
+        },
+        {
+          "at": 4,
+          "label": "顏色追蹤",
+          "text": "在 HSV 空間用 inRange 設定範圍"
+        }
+      ],
+      "code": "gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)\nhsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)\nmask = cv2.inRange(hsv, lower_red, upper_red)",
+      "first": 0,
+      "last": 4
+    },
+    {
+      "layout": "compare",
+      "title": "二值化方法比較",
+      "items": [
+        {
+          "at": 6,
+          "label": "固定門檻",
+          "text": "大於門檻變白色，小於變黑色"
+        },
+        {
+          "at": 7,
+          "label": "自適應",
+          "text": "光線不均勻時使用 adaptiveThreshold"
+        },
+        {
+          "at": 8,
+          "label": "Otsu 演算法",
+          "text": "會自動計算出最佳的門檻值"
+        }
+      ],
+      "code": "",
+      "first": 5,
+      "last": 9
+    }
+  ]
+}

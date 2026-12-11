@@ -1,0 +1,54 @@
+{
+  "stamp": "f229cf2ee6ee",
+  "source": "gemini:gemini-3.5-flash-lite",
+  "scenes": [
+    {
+      "layout": "compare",
+      "title": "濾波與邊緣偵測",
+      "items": [
+        {
+          "at": 1,
+          "label": "平均濾波",
+          "text": "去除雜訊或讓影像變平滑"
+        },
+        {
+          "at": 2,
+          "label": "高斯濾波",
+          "text": "適合去除一般雜訊，核須為奇數"
+        },
+        {
+          "at": 3,
+          "label": "中值濾波",
+          "text": "特別適合去除椒鹽雜訊"
+        }
+      ],
+      "code": "",
+      "first": 0,
+      "last": 5
+    },
+    {
+      "layout": "flow",
+      "title": "邊緣與輪廓處理",
+      "items": [
+        {
+          "at": 6,
+          "label": "高斯模糊",
+          "text": "去除雜訊避免產生假的邊緣"
+        },
+        {
+          "at": 8,
+          "label": "找尋輪廓",
+          "text": "用 findContours 找出輪廓"
+        },
+        {
+          "at": 8,
+          "label": "繪製輪廓",
+          "text": "用 drawContours 把輪廓畫出來"
+        }
+      ],
+      "code": "",
+      "first": 6,
+      "last": 9
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import { get, post, qs } from '../../api';
 import { ROLE_LABEL } from '../../auth';
 import { PageHeader, useAsync, Loading, ErrorBox, StatCard, Badge, ProgressBar, fmtDateTime, useToast, useConfirm, Spinner } from '../../ui';
 import { ServiceList } from './Overview';
+import LineCheck from './LineCheck';
 
 const EVENT_TYPES = {
   login: '登入', register: '註冊', ask: '提問', video_open: '開啟影片', video_complete: '完成觀看', short_view: '觀看短片',
@@ -107,6 +108,7 @@ export default function AdminStats() {
         <ErrorBox error={status.error} onRetry={status.reload} />
         {status.loading ? <Loading /> : status.data && <ServiceList services={status.data} />}
       </div>
+      <LineCheck />
       <div className="card stack">
         <div className="card-head">
           <h2>操作紀錄</h2>

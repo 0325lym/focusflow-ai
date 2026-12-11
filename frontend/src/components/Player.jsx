@@ -163,6 +163,9 @@ function TranscriptPlayer({ segments, durationSec, seekTo, onTime, onEnded, noti
   );
 }
 
+/** 後端給的網址以 / 開頭；部署在子路徑（GitHub Pages）時要補上網站路徑 */
+const withBase = (url) => (url && url.startsWith('/') ? `${import.meta.env.BASE_URL}${url.slice(1)}` : url);
+
 export default function Player({ video, segments, seekTo, onTime, onDuration, onEnded }) {
   const [fileFailed, setFileFailed] = useState(false);
   useEffect(() => { setFileFailed(false); }, [video?._id]);
@@ -172,7 +175,7 @@ export default function Player({ video, segments, seekTo, onTime, onDuration, on
     return <YoutubePlayer key={video._id} youtubeId={pb.youtubeId} seekTo={seekTo} onTime={onTime} onDuration={onDuration} onEnded={onEnded} />;
   }
   if (pb.kind === 'file' && !fileFailed) {
-    return <FilePlayer key={video._id} url={pb.url} seekTo={seekTo} onTime={onTime} onDuration={onDuration} onEnded={onEnded} onFail={() => setFileFailed(true)} />;
+    return <FilePlayer key={video._id} url={withBase(pb.url)} seekTo={seekTo} onTime={onTime} onDuration={onDuration} onEnded={onEnded} onFail={() => setFileFailed(true)} />;
   }
   return (
     <TranscriptPlayer key={video._id} segments={segments || []} durationSec={video.durationSec} seekTo={seekTo} onTime={onTime} onEnded={onEnded}

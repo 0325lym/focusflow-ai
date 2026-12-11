@@ -17,6 +17,11 @@ const server = app.listen(config.port, () => {
   console.log(`[FocusFlow] API 已啟動：http://localhost:${server.address().port}  (env=${config.env})`);
   console.log(`[FocusFlow] 向量：${config.ai.useGeminiEmbedding ? 'Gemini' : '本機'}｜回答：${config.ai.useGeminiAnswer ? 'Gemini' : '本機模板'}｜YouTube：${config.youtube.mode}｜LINE：${config.line.accessToken ? 'live' : '模擬器'}`);
   processing.recoverOnBoot();
+  require('./services/eval.service').recoverInterrupted();
+  const lineApi = require('./services/lineApi.service');
+  if (lineApi.isLive() && config.line.channelSecret === lineApi.DEV_SECRET) {
+    console.warn('[FocusFlow] ⚠ 已設定 LINE_CHANNEL_ACCESS_TOKEN，但 LINE_CHANNEL_SECRET 還是預設值：LINE 送來的訊息會因簽章不符被拒絕');
+  }
 });
 server.requestTimeout = 0; // 大檔上傳不逾時
 

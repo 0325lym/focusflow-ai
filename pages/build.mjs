@@ -71,4 +71,18 @@ console.log(`[pages] sw.js ${(swSize / 1024).toFixed(0)} KB（${Object.keys(resu
 // 3. SPA 深層連結與 Jekyll
 fs.copyFileSync(path.join(outDir, 'index.html'), path.join(outDir, '404.html'));
 fs.writeFileSync(path.join(outDir, '.nojekyll'), '');
+
+// 4. 示範課程的動畫影片：由 GitHub Pages 直接提供（不經過 Service Worker，才能分段下載、跳轉）
+const mediaSrc = path.join(root, 'backend', 'demo-media');
+if (fs.existsSync(mediaSrc)) {
+  const mediaOut = path.join(outDir, 'demo-media');
+  fs.mkdirSync(mediaOut, { recursive: true });
+  let bytes = 0;
+  const files = fs.readdirSync(mediaSrc).filter((f) => f.endsWith('.mp4'));
+  for (const f of files) {
+    fs.copyFileSync(path.join(mediaSrc, f), path.join(mediaOut, f));
+    bytes += fs.statSync(path.join(mediaOut, f)).size;
+  }
+  console.log(`[pages] 示範影片 ${files.length} 支（${(bytes / 1048576).toFixed(1)} MB）`);
+}
 console.log(`[pages] 完成：${path.relative(root, outDir)}`);

@@ -98,6 +98,7 @@ function init() {
       }
       backend = { app: createApp(), processing, seed };
       processing.recoverOnBoot();
+      require('../../backend/src/services/eval.service').recoverInterrupted();
       await flush();
       console.log('[demo] 後端已就緒', loaded);
     })();

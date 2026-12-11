@@ -37,6 +37,7 @@ const config = {
   dbFile: path.join(DATA_DIR, str('DB_FILE', 'focusflow.db')),
   uploadDir: path.join(DATA_DIR, 'uploads'),
   frontendDist: path.resolve(BACKEND_ROOT, '..', 'frontend', 'dist'),
+  demoMediaDir: path.resolve(BACKEND_ROOT, 'demo-media'),
   corsOrigins: str('CORS_ORIGINS', 'http://localhost:5173,http://localhost:4000,http://127.0.0.1:4000,http://127.0.0.1:5173')
     .split(',').map((s) => s.trim()).filter(Boolean),
 
@@ -103,6 +104,7 @@ const config = {
     channelSecret: str('LINE_CHANNEL_SECRET', 'focusflow-dev-line-secret'),
     accessToken: str('LINE_CHANNEL_ACCESS_TOKEN', ''),
     basicId: str('LINE_BOT_BASIC_ID', '@focusflow'),
+    apiBase: str('LINE_API_BASE', 'https://api.line.me'),
     bindTokenTtlMin: 10,
     maxCourseButtons: 4,
   },

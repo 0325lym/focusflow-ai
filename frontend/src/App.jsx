@@ -22,6 +22,7 @@ import AdminUsers from './pages/admin/Users';
 import AdminVideos from './pages/admin/Videos';
 import AdminFeedback from './pages/admin/Feedback';
 import AdminStats from './pages/admin/Stats';
+import AdminEval from './pages/admin/Eval';
 import LineSimulator from './pages/dev/LineSimulator';
 import DevMail from './pages/dev/DevMail';
 
@@ -134,6 +135,7 @@ export default function App() {
         <Route path="/admin/upload" element={<Upload />} />
         <Route path="/admin/feedback" element={<AdminFeedback />} />
         <Route path="/admin/stats" element={<AdminStats />} />
+        <Route path="/admin/eval" element={<AdminEval />} />
         <Route path="/admin/short-scripts" element={<ShortScripts />} />
         <Route path="/admin/short-review" element={<ShortReview />} />
         <Route path="/admin/profile" element={<Profile />} />

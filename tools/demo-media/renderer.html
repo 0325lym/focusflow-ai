@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>FocusFlow demo renderer</title>
+<!--
+  教學動畫的畫面：render(t) 依時間 t（秒）畫出這一格。同一個 t 永遠畫出同一個畫面，
+  由 generate.js 透過 Edge 的 DevTools Protocol 逐格截圖，再交給 ffmpeg 編成影片。
+  資料由 generate.js 放進 window.DATA（見 generate.js 的 frameData）。
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; }
+  body {
+    font-family: "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    color: #e2e8f0; background: #0b1020; position: relative;
+  }
+  .bg { position: absolute; inset: 0; background: radial-gradient(120% 90% at 0% 0%, #1e1b4b 0%, #0f172a 55%, #0b1020 100%); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .45; }
+  .b1 { width: 520px; height: 520px; background: #4f46e5; }
+  .b2 { width: 420px; height: 420px; background: #7c3aed; }
+  .b3 { width: 360px; height: 360px; background: #0891b2; opacity: .3; }
+  .grid { position: absolute; inset: 0; opacity: .07;
+    background-image: linear-gradient(#94a3b8 1px, transparent 1px), linear-gradient(90deg, #94a3b8 1px, transparent 1px);
+    background-size: 48px 48px; }
+
+  .header { position: absolute; left: 56px; right: 56px; top: 30px; display: flex; align-items: center; gap: 14px; font-size: 19px; }
+  .pill { padding: 5px 14px; border-radius: 999px; background: rgba(99,102,241,.22); border: 1px solid rgba(129,140,248,.5); color: #c7d2fe; font-weight: 700; }
+  .header .vt { color: #cbd5e1; }
+  .brand { margin-left: auto; color: #a5b4fc; font-weight: 700; letter-spacing: .5px; }
+  .brand b { color: #fff; }
+
+  .stage { position: absolute; left: 56px; right: 56px; top: 92px; height: 470px; }
+  .scene { position: absolute; inset: 0; }
+  .s-title { font-size: 40px; font-weight: 800; color: #fff; padding-left: 20px; position: relative; margin-bottom: 26px; display: inline-block; transform-origin: 0 0; white-space: nowrap; }
+  .s-wrap { height: 86px; }
+  .s-title::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 7px; border-radius: 4px; background: linear-gradient(#818cf8, #22d3ee); }
+
+  .card { background: rgba(15,23,42,.72); border: 1.5px solid rgba(148,163,184,.25); border-radius: 18px; transition: none; }
+  .card.on { border-color: #818cf8; box-shadow: 0 0 0 4px rgba(129,140,248,.18), 0 18px 40px rgba(2,6,23,.55); }
+  .lbl { color: #a5b4fc; font-weight: 800; }
+  .txt { color: #e2e8f0; }
+
+  /* bullets */
+  .bullets { display: flex; flex-direction: column; gap: 16px; }
+  .bullets .card { display: flex; align-items: center; gap: 20px; padding: 18px 24px; font-size: 27px; }
+  .num { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 23px;
+    background: linear-gradient(135deg, #6366f1, #06b6d4); color: #fff; }
+  .bullets .lbl { margin-right: 12px; }
+  .bullets.dense { gap: 11px; }
+  .bullets.dense .card { padding: 11px 22px; font-size: 24px; }
+  .bullets.dense .num { width: 40px; height: 40px; font-size: 20px; }
+
+  /* compare */
+  .compare { display: flex; gap: 22px; height: 330px; }
+  .compare .card { flex: 1; padding: 26px 26px; display: flex; flex-direction: column; gap: 16px; }
+  .compare .lbl { font-size: 32px; }
+  .compare .txt { font-size: 26px; line-height: 1.5; }
+  .compare .tag { width: 54px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #818cf8, #22d3ee); }
+
+  /* flow */
+  .flow { display: flex; align-items: stretch; gap: 0; height: 300px; margin-top: 10px; }
+  .flow .card { flex: 1; padding: 24px 20px; display: flex; flex-direction: column; gap: 12px; text-align: center; justify-content: center; }
+  .flow .lbl { font-size: 29px; }
+  .flow .txt { font-size: 23px; line-height: 1.45; }
+  .arrow { flex: none; width: 62px; display: grid; place-items: center; }
+  .arrow svg { width: 50px; height: 30px; overflow: visible; }
+
+  /* code */
+  .codewrap { display: flex; gap: 24px; }
+  .editor { flex: 1.35; border-radius: 16px; background: #0b1224; border: 1.5px solid rgba(148,163,184,.3); overflow: hidden; }
+  .editor .bar { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #111a33; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .editor .fname { margin-left: 10px; color: #94a3b8; font-size: 16px; font-family: "Cascadia Mono", Consolas, monospace; }
+  .editor pre { padding: 18px 22px; font: 22px/1.65 "Cascadia Mono", Consolas, monospace; color: #e2e8f0; white-space: pre; min-height: 300px; }
+  .ln { color: #475569; display: inline-block; width: 30px; }
+  .kw { color: #c084fc; } .fn { color: #67e8f9; } .str { color: #fbbf24; } .cm { color: #64748b; } .numc { color: #f472b6; }
+  .caret { display: inline-block; width: 11px; height: 26px; background: #a5b4fc; vertical-align: -5px; margin-left: 2px; }
+  .notes { flex: 1; display: flex; flex-direction: column; gap: 14px; }
+  .notes .card { padding: 16px 20px; font-size: 23px; line-height: 1.45; }
+  .notes .lbl { display: block; font-size: 21px; margin-bottom: 4px; }
+
+  /* definition */
+  .def { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 14px; }
+  .term { font-size: 70px; font-weight: 900; background: linear-gradient(90deg, #a5b4fc, #67e8f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .uline { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #818cf8, #22d3ee); margin: 10px 0 26px; }
+  .deftext { font-size: 31px; line-height: 1.55; max-width: 980px; color: #f1f5f9; }
+  .chips { display: flex; gap: 16px; margin-top: 34px; justify-content: center; }
+  .chips .card { padding: 14px 22px; font-size: 23px; }
+
+  /* intro */
+  .intro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .intro .course { font-size: 26px; color: #c7d2fe; font-weight: 700; padding: 8px 22px; border-radius: 999px; border: 1px solid rgba(129,140,248,.55); background: rgba(99,102,241,.18); }
+  .intro .no { margin-top: 30px; font-size: 30px; color: #67e8f9; font-weight: 800; letter-spacing: 4px; }
+  .intro .ttl { margin-top: 10px; font-size: 64px; font-weight: 900; color: #fff; }
+  .intro .bar2 { margin-top: 24px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #818cf8, #22d3ee); }
+
+  .caption { position: absolute; left: 110px; right: 110px; bottom: 34px; min-height: 64px; display: flex; align-items: center; justify-content: center;
+    padding: 10px 26px; border-radius: 14px; background: rgba(2,6,23,.72); border: 1px solid rgba(148,163,184,.18);
+    font-size: 25px; line-height: 1.45; text-align: center; color: #f8fafc; }
+  .progress { position: absolute; left: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, #6366f1, #22d3ee); }
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="blob b1" id="b1"></div><div class="blob b2" id="b2"></div><div class="blob b3" id="b3"></div>
+  <div class="grid"></div>
+  <div class="header" id="header"><span class="pill" id="course"></span><span class="vt" id="vtitle"></span><span class="brand"><b>FocusFlow</b> AI</span></div>
+  <div class="stage" id="stage"></div>
+  <div class="intro" id="intro"></div>
+  <div class="caption" id="caption"></div>
+  <div class="progress" id="progress"></div>
+<script>
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (x) => { x = clamp(x); return 1 - Math.pow(1 - x, 3); };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $ = (id) => document.getElementById(id);
+
+let built = { scene: -2 };
+
+// 換影片時清掉上一支影片留下的畫面
+window.setData = (d) => {
+  window.DATA = d;
+  built = { scene: -2 };
+  $('intro').innerHTML = '';
+  $('stage').innerHTML = '';
+  $('caption').dataset.i = '';
+  return true;
+};
+
+function sceneWindow(D, i) {
+  const s = D.scenes[i];
+  const start = i === 0 ? D.intro : D.cues[s.first].start - 0.35;
+  const end = i === D.scenes.length - 1 ? D.durationSec + 1 : D.cues[D.scenes[i + 1].first].start - 0.35;
+  return { start, end };
+}
+
+function highlightCode(line) {
+  let h = esc(line);
+  h = h.replace(/(#.*)$/, '<span class="cm">$1</span>');
+  h = h.replace(/(&quot;[^&]*?&quot;|'[^']*?')/g, '<span class="str">$1</span>');
+  h = h.replace(/\b(import|from|as|def|return|while|for|in|if|else|True|False|None)\b/g, '<span class="kw">$1</span>');
+  h = h.replace(/\b([A-Za-z_][\w.]*)(?=\()/g, '<span class="fn">$1</span>');
+  h = h.replace(/\b(\d+)\b/g, '<span class="numc">$1</span>');
+  return h;
+}
+
+function buildScene(D, i) {
+  const s = D.scenes[i];
+  const el = document.createElement('div');
+  el.className = 'scene';
+  let body = '';
+  const items = s.items;
+  if (s.layout === 'compare') {
+    body = `<div class="compare">${items.map((it, k) => `<div class="card it" data-k="${k}"><div class="tag"></div><div class="lbl">${esc(it.label)}</div><div class="txt">${esc(it.text)}</div></div>`).join('')}</div>`;
+  } else if (s.layout === 'flow') {
+    body = `<div class="flow">${items.map((it, k) => `${k ? `<div class="arrow ar" data-k="${k}"><svg viewBox="0 0 50 30"><path d="M2 15 H40 M30 5 L44 15 L30 25" fill="none" stroke="#818cf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg></div>` : ''}<div class="card it" data-k="${k}"><div class="lbl">${esc(it.label)}</div><div class="txt">${esc(it.text)}</div></div>`).join('')}</div>`;
+  } else if (s.layout === 'code') {
+    body = `<div class="codewrap"><div class="editor"><div class="bar"><span class="dot" style="background:#f87171"></span><span class="dot" style="background:#fbbf24"></span><span class="dot" style="background:#34d399"></span><span class="fname">demo.py</span></div><pre id="code"></pre></div><div class="notes">${items.map((it, k) => `<div class="card it" data-k="${k}">${it.label ? `<span class="lbl">${esc(it.label)}</span>` : ''}<span class="txt">${esc(it.text)}</span></div>`).join('')}</div></div>`;
+  } else if (s.layout === 'definition') {
+    const [head, ...rest] = items;
+    body = `<div class="def"><div class="term it" data-k="0">${esc(head.label || s.title)}</div><div class="uline" id="uline"></div><div class="deftext it" data-k="0">${esc(head.text)}</div><div class="chips">${rest.map((it, k) => `<div class="card it" data-k="${k + 1}">${it.label ? `<span class="lbl">${esc(it.label)}　</span>` : ''}<span class="txt">${esc(it.text)}</span></div>`).join('')}</div></div>`;
+  } else {
+    body = `<div class="bullets${items.length >= 5 ? ' dense' : ''}">${items.map((it, k) => `<div class="card it" data-k="${k}"><div class="num">${k + 1}</div><div>${it.label ? `<span class="lbl">${esc(it.label)}</span>` : ''}<span class="txt">${esc(it.text)}</span></div></div>`).join('')}</div>`;
+  }
+  const showTitle = s.layout !== 'definition' || !items[0].label || items[0].label !== s.title;
+  el.innerHTML = `${showTitle ? `<div class="s-wrap"><div class="s-title" id="stitle">${esc(s.title)}</div></div>` : ''}${body}`;
+  return el;
+}
+
+function activeCue(D, t) {
+  for (let i = 0; i < D.cues.length; i += 1) {
+    const c = D.cues[i];
+    const next = D.cues[i + 1];
+    if (t >= c.start - 0.05 && t < (next ? next.start - 0.05 : c.end + 0.6)) return i;
+  }
+  return -1;
+}
+
+function render(t) {
+  const D = window.DATA;
+  // 背景光暈：每換一幕就緩緩移到新位置，其餘時間靜止
+  let phase = 0;
+  for (let i = 0; i < D.scenes.length; i += 1) {
+    const w0 = sceneWindow(D, i).start;
+    if (t >= w0 - 0.3) phase = i + ease((t - w0 + 0.3) / 1.6);
+  }
+  $('b1').style.transform = `translate(${-120 + 70 * Math.sin(phase * 1.7)}px, ${-140 + 50 * Math.cos(phase * 1.3)}px)`;
+  $('b2').style.transform = `translate(${880 + 60 * Math.cos(phase * 1.5)}px, ${300 + 60 * Math.sin(phase * 1.9)}px)`;
+  $('b3').style.transform = `translate(${420 + 120 * Math.sin(phase * 1.1)}px, ${420 + 40 * Math.cos(phase * 2.3)}px)`;
+  $('progress').style.width = `${clamp(t / D.durationSec) * 100}%`;
+  $('course').textContent = D.courseTitle;
+  $('vtitle').textContent = D.videoTitle;
+
+  // 片頭
+  const intro = $('intro');
+  const introOut = 1 - ease((t - (D.intro - 0.5)) / 0.5);
+  if (t < D.intro) {
+    if (!intro.firstChild) intro.innerHTML = `<div class="course">${esc(D.courseTitle)}</div><div class="no">${esc(D.lectureLabel)}</div><div class="ttl">${esc(D.lectureTitle)}</div><div class="bar2" id="bar2"></div>`;
+    intro.style.opacity = introOut;
+    const [c1, c2, c3] = intro.children;
+    c1.style.opacity = ease(t / 0.5); c1.style.transform = `translateY(${20 * (1 - ease(t / 0.5))}px)`;
+    c2.style.opacity = ease((t - 0.25) / 0.5);
+    c3.style.opacity = ease((t - 0.4) / 0.6); c3.style.transform = `scale(${0.92 + 0.08 * ease((t - 0.4) / 0.6)})`;
+    $('bar2').style.width = `${420 * ease((t - 0.7) / 0.8)}px`;
+    $('header').style.opacity = 0;
+  } else {
+    intro.style.opacity = 0;
+    $('header').style.opacity = ease((t - D.intro) / 0.5);
+  }
+
+  // 目前這一幕
+  let idx = -1;
+  for (let i = 0; i < D.scenes.length; i += 1) {
+    const w = sceneWindow(D, i);
+    if (t >= w.start && t < w.end) { idx = i; break; }
+  }
+  const stage = $('stage');
+  if (idx !== built.scene) {
+    stage.innerHTML = '';
+    if (idx >= 0) stage.appendChild(buildScene(D, idx));
+    built = { scene: idx };
+  }
+  if (idx >= 0) {
+    const s = D.scenes[idx];
+    const w = sceneWindow(D, idx);
+    const enter = ease((t - w.start) / 0.5);
+    const exit = idx === D.scenes.length - 1 ? 1 : 1 - ease((t - (w.end - 0.35)) / 0.35);
+    const sc = stage.firstChild;
+    sc.style.opacity = Math.min(enter, exit);
+    sc.style.transform = `translateY(${18 * (1 - enter)}px)`;
+    const cue = activeCue(D, t);
+    // 每個元素在它對應的那句開始時出現；正在講的那個加上外框
+    const appearAt = s.items.map((it) => Math.max(w.start + 0.25, D.cues[it.at].start - 0.15));
+    const title = document.getElementById('stitle');
+    if (title) {
+      const e = ease((t - w.start) / 0.6);
+      title.style.opacity = e;
+      // 第一個元素還要等一陣子才出現時，標題先放大置中當作段落標題，元素出現前再移回左上角
+      const heroFor = appearAt[0] - w.start;
+      if (heroFor > 2.5 && s.layout !== 'code') {
+        const k = 1.7;
+        const h = ease((t - (appearAt[0] - 0.7)) / 0.7);
+        const cx = (1168 - title.offsetWidth * k) / 2;
+        const tx = (1 - h) * cx + h * 0;
+        const ty = (1 - h) * 150;
+        const sc = (1 - h) * k + h;
+        title.style.transform = `translate(${tx + -30 * (1 - e)}px, ${ty}px) scale(${sc})`;
+      } else {
+        title.style.transform = `translateX(${-30 * (1 - e)}px)`;
+      }
+    }
+    let current = -1;
+    s.items.forEach((it, k) => { if (cue >= it.at) current = k; });
+    sc.querySelectorAll('.it').forEach((node) => {
+      const k = Number(node.dataset.k);
+      const p = ease((t - appearAt[k]) / 0.6);
+      node.style.opacity = p;
+      node.style.transform = `translateY(${26 * (1 - p)}px) scale(${0.97 + 0.03 * p})`;
+      if (node.classList.contains('card')) node.classList.toggle('on', k === current && s.items.length > 1);
+    });
+    sc.querySelectorAll('.ar path').forEach((path) => {
+      const k = Number(path.closest('.ar').dataset.k);
+      path.style.strokeDashoffset = 1 - ease((t - (appearAt[k] - 0.45)) / 0.45);
+    });
+    const ul = document.getElementById('uline');
+    if (ul) ul.style.width = `${360 * ease((t - appearAt[0] - 0.3) / 0.7)}px`;
+    const code = document.getElementById('code');
+    if (code) {
+      const lines = s.code.split('\n');
+      const total = lines.reduce((n, l) => n + l.length + 1, 0);
+      const typeStart = w.start + 0.6;
+      const typeDur = Math.min(Math.max(2.5, (w.end - w.start) * 0.5), total * 0.09);
+      let shown = Math.floor(total * clamp((t - typeStart) / typeDur));
+      const done = shown >= total;
+      const out = [];
+      for (let i = 0; i < lines.length; i += 1) {
+        if (shown <= 0 && i > 0) break;
+        const part = lines[i].slice(0, Math.max(0, shown));
+        shown -= lines[i].length + 1;
+        const typingHere = !done && shown < 0;
+        out.push(`<span class="ln">${i + 1}</span>${highlightCode(part)}${typingHere || (done && i === lines.length - 1 && Math.floor(t * 2) % 2 === 0) ? '<span class="caret"></span>' : ''}`);
+        if (typingHere) break;
+      }
+      code.innerHTML = out.join('\n');
+    }
+  }
+
+  // 字幕
+  const cap = $('caption');
+  const ci = activeCue(D, t);
+  if (ci >= 0 && t >= D.intro - 0.05) {
+    const c = D.cues[ci];
+    if (cap.dataset.i !== String(ci)) { cap.textContent = c.text; cap.dataset.i = String(ci); }
+    cap.style.opacity = ease((t - c.start + 0.05) / 0.25);
+  } else {
+    cap.style.opacity = 0;
+  }
+  return idx;
+}
+window.render = render;
+</script>
+</body>
+</html>

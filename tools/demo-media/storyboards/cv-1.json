@@ -1,0 +1,83 @@
+{
+  "stamp": "be922c4df839",
+  "source": "gemini:gemini-3.5-flash-lite",
+  "scenes": [
+    {
+      "layout": "bullets",
+      "title": "OpenCV 基礎入門",
+      "items": [
+        {
+          "at": 0,
+          "label": "電腦視覺",
+          "text": "OpenCV 是一個開源的電腦視覺函式庫"
+        },
+        {
+          "at": 1,
+          "label": "安裝指令",
+          "text": "在 Python 裡面執行 pip install opencv-python"
+        },
+        {
+          "at": 2,
+          "label": "讀取影像",
+          "text": "先 import cv2，然後用 cv2.imread 讀取影像"
+        },
+        {
+          "at": 3,
+          "label": "色彩順序",
+          "text": "OpenCV 讀進來的彩色影像，色彩順序是 BGR"
+        }
+      ],
+      "code": "",
+      "first": 0,
+      "last": 3
+    },
+    {
+      "layout": "code",
+      "title": "影像顯示與處理",
+      "items": [
+        {
+          "at": 5,
+          "label": "顯示視窗",
+          "text": "用 cv2.imshow 顯示，並呼叫 cv2.waitKey"
+        },
+        {
+          "at": 7,
+          "label": "陣列結構",
+          "text": "影像在 OpenCV 裡面其實就是 NumPy 陣列"
+        },
+        {
+          "at": 8,
+          "label": "儲存影像",
+          "text": "用 cv2.imwrite 把處理好的影像存檔"
+        }
+      ],
+      "code": "import cv2\n\nimg = cv2.imread('image.jpg')\ncv2.imshow('Image', img)\ncv2.waitKey(0)\ncv2.imwrite('output.jpg', img)",
+      "first": 4,
+      "last": 8
+    },
+    {
+      "layout": "flow",
+      "title": "影片處理流程",
+      "items": [
+        {
+          "at": 9,
+          "label": "步驟一",
+          "text": "使用 cv2.VideoCapture 開啟攝影機或影片"
+        },
+        {
+          "at": 10,
+          "label": "步驟二",
+          "text": "用迴圈不斷呼叫 read 取得每一個影格"
+        },
+        {
+          "at": 10,
+          "label": "步驟三",
+          "text": "處理完記得呼叫 release 釋放資源"
+        }
+      ],
+      "code": "",
+      "first": 9,
+      "last": 10
+    }
+  ]
+}

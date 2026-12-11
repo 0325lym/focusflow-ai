@@ -1,0 +1,73 @@
+{
+  "stamp": "cdd6db5987d7",
+  "source": "gemini:gemini-3.5-flash-lite",
+  "scenes": [
+    {
+      "layout": "definition",
+      "title": "人臉偵測模型載入",
+      "items": [
+        {
+          "at": 1,
+          "label": "Haar分類器",
+          "text": "用 cv2.CascadeClassifier 載入人臉偵測模型"
+        },
+        {
+          "at": 2,
+          "label": "模型檔案",
+          "text": "haarcascade_frontalface_default.xml 來自 cv2.data.haar…"
+        },
+        {
+          "at": 3,
+          "label": "影像處理",
+          "text": "偵測時要先把影像轉成灰階，再呼叫 detectMultiScale"
+        }
+      ],
+      "code": "",
+      "first": 0,
+      "last": 3
+    },
+    {
+      "layout": "compare",
+      "title": "參數與辨識特性",
+      "items": [
+        {
+          "at": 4,
+          "label": "scaleFactor",
+          "text": "控制每次縮放的比例"
+        },
+        {
+          "at": 4,
+          "label": "minNeighbors",
+          "text": "控制偵測的嚴格程度"
+        },
+        {
+          "at": 7,
+          "label": "Haar分類器",
+          "text": "速度快，但對側臉和光線變化敏感"
+        }
+      ],
+      "code": "",
+      "first": 4,
+      "last": 7
+    },
+    {
+      "layout": "bullets",
+      "title": "進階應用與整合",
+      "items": [
+        {
+          "at": 8,
+          "label": "DNN模組",
+          "text": "需要更高準確度可改用深度學習人臉偵測模型"
+        },
+        {
+          "at": 9,
+          "label": "即時偵測",
+          "text": "結合上一講的 VideoCapture 做出即時攝影機人臉偵測"
+        }
+      ],
+      "code": "",
+      "first": 8,
+      "last": 9
+    }
+  ]
+}

@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: {
       '/api': backend,
       '/uploads': backend,
+      '/demo-media': backend,
       '/health': backend,
     },
   },

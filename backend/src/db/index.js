@@ -29,6 +29,7 @@ const COLLECTIONS = {
   lineOutbox: 'dev_line_outbox',
   mailOutbox: 'dev_mail_outbox',
   settings: 'settings',
+  evalRuns: 'eval_runs',
 };
 
 let store = null;

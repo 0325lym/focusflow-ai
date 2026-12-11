@@ -1,0 +1,73 @@
+{
+  "stamp": "f5a36089004a",
+  "source": "gemini:gemini-3.5-flash-lite",
+  "scenes": [
+    {
+      "layout": "definition",
+      "title": "什麼是人工智慧",
+      "items": [
+        {
+          "at": 1,
+          "label": "AI 簡稱",
+          "text": "Artificial Intelligence，讓電腦表現出類似人類智慧的能力"
+        },
+        {
+          "at": 2,
+          "label": "核心能力",
+          "text": "包括理解語言、辨識影像、做出判斷，以及從經驗中學習"
+        },
+        {
+          "at": 3,
+          "label": "歷史起源",
+          "text": "AI 這個名詞最早在 1956 年的達特茅斯會議上被提出來的"
+        }
+      ],
+      "code": "",
+      "first": 0,
+      "last": 4
+    },
+    {
+      "layout": "compare",
+      "title": "AI 發展與分類",
+      "items": [
+        {
+          "at": 5,
+          "label": "早期規則式",
+          "text": "由專家把知識寫成一條一條的規則來運作"
+        },
+        {
+          "at": 8,
+          "label": "強人工智慧",
+          "text": "具備和人類一樣全面智慧的系統，目前還沒實現"
+        },
+        {
+          "at": 9,
+          "label": "弱人工智慧",
+          "text": "只擅長特定任務，如下棋、翻譯或人臉辨識"
+        }
+      ],
+      "code": "",
+      "first": 5,
+      "last": 9
+    },
+    {
+      "layout": "bullets",
+      "title": "課程總結",
+      "items": [
+        {
+          "at": 11,
+          "label": "運作原理",
+          "text": "AI 並不是真的懂，是透過統計和大量資料找出答案"
+        },
+        {
+          "at": 12,
+          "label": "今日重點",
+          "text": "AI 是讓電腦表現智慧的技術，機器學習是最主要方法"
+        }
+      ],
+      "code": "",
+      "first": 10,
+      "last": 13
+    }
+  ]
+}

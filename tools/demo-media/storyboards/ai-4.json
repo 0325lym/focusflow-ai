@@ -1,0 +1,78 @@
+{
+  "stamp": "435a53a83e7a",
+  "source": "gemini:gemini-3.5-flash-lite",
+  "scenes": [
+    {
+      "layout": "definition",
+      "title": "生成式 AI 與 LLM",
+      "items": [
+        {
+          "at": 1,
+          "label": "生成式 AI",
+          "text": "能夠產生新內容的 AI，包含文字、圖片、音樂或影片"
+        },
+        {
+          "at": 2,
+          "label": "大型語言模型",
+          "text": "英文為 Large Language Model，簡稱 LLM"
+        },
+        {
+          "at": 3,
+          "label": "模型原理",
+          "text": "讀過大量文字後，學會根據前文猜出最可能的下一個字"
+        }
+      ],
+      "code": "",
+      "first": 0,
+      "last": 4
+    },
+    {
+      "layout": "flow",
+      "title": "處理文字與運作原理",
+      "items": [
+        {
+          "at": 5,
+          "label": "注意力機制",
+          "text": "處理一個字時，可同時參考句子中其他相關的字"
+        },
+        {
+          "at": 6,
+          "label": "轉換流程",
+          "text": "自然語言先切成 token，再轉換成向量"
+        },
+        {
+          "at": 7,
+          "label": "語意表示",
+          "text": "意思相近的詞，向量的距離也會比較近"
+        }
+      ],
+      "code": "",
+      "first": 5,
+      "last": 9
+    },
+    {
+      "layout": "bullets",
+      "title": "RAG 與模型崩潰",
+      "items": [
+        {
+          "at": 10,
+          "label": "檢索增強生成",
+          "text": "RAG 先找相關段落，再讓模型根據段落回答"
+        },
+        {
+          "at": 12,
+          "label": "模型崩潰",
+          "text": "用 AI 生成的資料訓練 AI，品質可能會越來越差"
+        },
+        {
+          "at": 13,
+          "label": "使用注意",
+          "text": "一定要查證回答，並注意著作權與隱私問題"
+        }
+      ],
+      "code": "",
+      "first": 10,
+      "last": 13
+    }
+  ]
+}

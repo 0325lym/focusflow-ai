@@ -41,6 +41,7 @@ function playbackOf(v) {
   const ytId = v.source?.youtubeVideoId
     || (v.youtubeUpload?.status === 'uploaded' && !v.youtubeUpload?.simulated ? v.youtubeUpload.youtubeVideoId : null);
   if (ytId) return { kind: 'youtube', youtubeId: ytId, url: `https://www.youtube.com/watch?v=${ytId}` };
+  if (v.source?.type === 'demo' && v.source.mediaFile) return { kind: 'file', url: `/demo-media/${encodeURIComponent(v.source.mediaFile)}` };
   if (v.source?.filePath) return { kind: 'file', url: `/uploads/videos/${encodeURIComponent(v.source.filePath.split('/').pop())}` };
   return { kind: 'transcript' };
 }

@@ -38,6 +38,7 @@ function navFor(role, features) {
     ] : []),
     { to: '/admin/feedback', icon: '🛠️', label: '問題回報' },
     { to: '/admin/stats', icon: '📈', label: '使用統計' },
+    { to: '/admin/eval', icon: '🧪', label: 'AI 回答評測' },
   ];
 }
 

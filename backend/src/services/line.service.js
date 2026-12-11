@@ -14,6 +14,7 @@ const { charLength } = require('../utils/text');
 const access = require('./courseAccess.service');
 const qa = require('./qa.service');
 const { logEvent } = require('./usageLog.service');
+const lineApi = require('./lineApi.service');
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SWITCH_WORDS = ['切換課程', '選擇課程', '換課程', '課程列表'];
@@ -83,7 +84,7 @@ async function reply(replyToken, lineUserId, messages) {
   const msgs = messages.slice(0, 5);
   if (config.line.accessToken) {
     try {
-      const res = await fetch('https://api.line.me/v2/bot/message/reply', {
+      const res = await fetch(`${config.line.apiBase}/v2/bot/message/reply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.line.accessToken}` },
         body: JSON.stringify({ replyToken, messages: msgs }),
@@ -281,6 +282,8 @@ async function handleEvent(ev) {
     await reply(ev.replyToken, lineUserId, [courseMenu(courses)]);
     return;
   }
+  // 產生回答需要幾秒：先讓使用者看到「輸入中」動畫（只有真的 LINE Bot 會送）
+  if (user.activeCourseId && user.lineConversationState !== 'awaiting_course_selection') await lineApi.startLoading(lineUserId);
   const answer = await handleQuestion(db.users.findById(user._id), msg);
   await reply(ev.replyToken, lineUserId, answer);
 }

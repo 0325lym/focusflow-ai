@@ -109,6 +109,11 @@ cd backend; npm start
   - 本月問答品質（FAQ 命中率、Token 用量）
   - 操作紀錄
   - 重建向量索引（切換向量模型後使用）
+  - LINE 連線檢查：Bot 資訊、Webhook 網址與常見設定問題，可直接設定並測試 Webhook
+- AI 回答評測：一鍵用固定 50 題題庫（事實題、跨片段歸納題、教材沒講的負向題）評測示範課程
+  - 可重現的指標：Top-3 檢索命中率、引用正確率、負向題正確拒答率、誤拒率、跨片段涵蓋率、回應時間
+  - 有 Gemini 時另由 AI 評審以課程完整逐字稿為參考，評正確性、忠實性、完整性、清晰度（加上引用與拒答共六項），並標記致命錯誤
+  - 不走 FAQ 快取、不寫入提問紀錄；每次評測保存題庫版本、模型設定與逐題原始輸出
 - 問題回報處理
 
 ### 開發工具（`DEV_TOOLS_ENABLED=true` 時才開放）
@@ -125,13 +130,49 @@ cd backend; npm start
 | `GEMINI_API_KEY` | 設定後改用 Gemini 向量與回答（`EMBEDDING_PROVIDER`、`ANSWER_PROVIDER` 可個別指定） |
 | `GEMINI_ANSWER_MODEL` | 回答、重點摘要與短影音腳本使用的模型，預設 `gemini-3.5-flash-lite` |
 | `DAILY_ASK_LIMIT` | 每位學生每日提問次數，預設 5，`-1` 為不限 |
-| `LINE_CHANNEL_SECRET` / `LINE_CHANNEL_ACCESS_TOKEN` | 正式 LINE Bot。Webhook 網址為 `/api/v1/line/webhook` |
+| `LINE_CHANNEL_SECRET` / `LINE_CHANNEL_ACCESS_TOKEN` / `LINE_BOT_BASIC_ID` | 真的 LINE Bot（見下方「真的 LINE Bot」）。Webhook 網址為 `/api/v1/line/webhook` |
 | `SMTP_HOST` 等 | 寄送密碼重設信 |
 | `YOUTUBE_UPLOAD_MODE` | `mock`（預設）、`live`（需要 `YOUTUBE_CLIENT_ID` / `SECRET` / `REFRESH_TOKEN`）或 `disabled` |
 | `WHISPER_COMMAND` | 沒有字幕檔時用本機 Whisper 轉錄，例如 `whisper {input} --language zh --output_format srt --output_dir {outdir}` |
 | `JWT_SECRET` / `PROCESSING_SECRET` | 正式環境務必更換 |
 | `SHORT_SCRIPT_AUTOMATION_ENABLED` | 短影音功能開關 |
 | `FEEDBACK_SURVEY_URL` | 頂端列「使用回饋問卷」連結 |
+
+## 真的 LINE Bot
+
+沒有設定時，LINE 功能走開發用的 LINE 模擬器（`/dev/line`）。要讓手機上的 LINE 實際使用：
+
+1. 到 [LINE Developers](https://developers.line.biz/) 建立 Provider 與 **Messaging API** channel（會同時建立 LINE 官方帳號）。
+2. 在 `backend/.env` 填入：
+   - `LINE_CHANNEL_SECRET`：Basic settings 分頁的 Channel secret
+   - `LINE_CHANNEL_ACCESS_TOKEN`：Messaging API 分頁最下方發行的 Channel access token（long-lived）
+   - `LINE_BOT_BASIC_ID`：Messaging API 分頁的 Bot basic ID（`@` 開頭），學生的加好友連結會用到
+3. 在 Messaging API 分頁開啟「Use webhook」；在 LINE Official Account Manager 的回應設定關閉「自動回應訊息」，並把回應模式設為 Bot。
+4. 啟動後端（`npm start`），再開另一個終端機執行：
+
+   ```powershell
+   npm run line:tunnel
+   ```
+
+   這會用 Cloudflare 臨時通道（需要安裝 `cloudflared`：`winget install --id Cloudflare.cloudflared`）把**只有 Webhook 這一個路徑**公開成 https 網址，網站和登入 API 都不會對外；並自動把網址設成 LINE 的 Webhook、送一次連線測試。臨時通道每次啟動網址都不同，視窗關掉通道就關閉。
+5. 管理員 →「使用統計」→「LINE 連線」可以檢查設定。學生在網頁的 LINE 綁定頁加 Bot 好友，再用按鈕或 QR code 帶出「綁定 綁定碼」訊息送出，就能在 LINE 提問。
+
+正式上線時請把後端部署到有固定網址的主機，再把 Webhook 設成該網址。
+
+## 示範課程影片
+
+示範課程的 8 支影片放在 `backend/demo-media/`，由 `tools/demo-media/generate.js` 產生（只能在 Windows 執行）：
+
+1. 旁白：逐字稿的每一句用 Windows 內建的台灣中文語音合成，量出每句的真實長度當作字幕時間軸。
+2. 分鏡：Gemini 依每段旁白挑版型（重點卡片、比較、流程、程式碼、名詞定義）並寫畫面文字，存在 `tools/demo-media/storyboards/`；講到哪一句，對應的卡片才出現。
+3. 畫面：無頭 Edge 逐格繪製動畫（`renderer.html`），用瀏覽器內建的 WebCodecs 編成 H.264＋Opus，再封裝成 MP4，不需要 ffmpeg。
+4. `backend/src/scripts/demoMedia.json` 記錄每支影片的旁白時間軸；示範資料用這個時間軸切片段，引用跳轉才會和影片對得上。逐字稿改過但沒重新產生影片時，示範資料會自動改回逐字稿模式。
+
+```powershell
+node tools/demo-media/generate.js
+```
+
+只重做某幾支：`node tools/demo-media/generate.js ai-2 cv-1`；只看預覽圖：加上 `--preview`；檢查成品：`node tools/demo-media/verify.js`。
 
 ## 與系統手冊的差異
 
@@ -142,7 +183,7 @@ cd backend; npm start
 | Gemini 向量與回答 | 有金鑰時使用 Gemini；沒有時改用本機雜湊向量（512 維），回答則從片段擷取摘要 | 沒有金鑰也能展示完整流程。回答一樣只根據課程片段，並附引用 |
 | 純向量檢索 | 向量相似度加上關鍵詞命中加權的混合檢索 | 中文短問句（例如「RAG 是什麼」）只靠向量時容易找不到 |
 | YouTube 實際上架 | 預設為模擬上架（本機播放），設定 OAuth 後可以實際上傳 | 展示不需要 Google 帳號 |
-| 示範影片 | 示範課程只有逐字稿沒有影片檔，播放器以逐字稿模式呈現（時間軸與字幕同步） | 不附帶大型影片檔 |
+| 示範影片 | 示範課程的影片是用程式產生的動畫講解（見下方「示範課程影片」），不是實際錄影 | 沒有真人錄製的授權影片；動畫講解可以和逐字稿精確對齊 |
 
 ## GitHub Pages 展示版
 
@@ -154,7 +195,8 @@ GitHub Pages 只能放靜態檔案，所以展示版把整個後端打包成 Ser
   - `crypto` 改用純 JS 的 SHA-256 與 HMAC
   - 影片處理 worker 改在同一個程序裡執行
 - 每位訪客的資料只存在自己的瀏覽器，彼此看不到。左下角「展示版」可以重置資料。之前開過展示版的瀏覽器要重置一次，才會看到新的示範資料（約 50 題提問、提問熱區、重點摘要）
-- AI 一律使用本機模板回答。LINE 和寄信請用側邊欄的「LINE 模擬器」與「開發信箱」。上傳影片上限 50 MB，且不支援語音轉錄，請附上字幕檔
+- 示範影片由 GitHub Pages 直接提供（不經過 Service Worker），可以正常播放與跳轉
+- AI 一律使用本機模板回答，「AI 回答評測」也只有可重現的指標、沒有 AI 評審。LINE 和寄信請用側邊欄的「LINE 模擬器」與「開發信箱」。上傳影片上限 50 MB，且不支援語音轉錄，請附上字幕檔
 - 需要支援 Service Worker 的瀏覽器。部分瀏覽器的無痕模式無法使用
 
 建置與部署：

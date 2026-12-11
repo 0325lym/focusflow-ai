@@ -160,6 +160,39 @@ function recordQuestion(doc) {
   return getDb().questions.insert(doc);
 }
 
+/**
+ * 檢索＋產生回答（不寫入任何資料）：學生提問與一鍵評測共用，評測結果才代表學生實際拿到的回答。
+ */
+async function retrieveAndAnswer({ course, question, retrievalQuery, qVec, turns = [] }) {
+  const db = getDb();
+  const { scored, scopeVideoCount, candidateCount, terms } = retrieve(course, qVec, config.qa.topK, retrievalQuery);
+  let gen;
+  if (!candidateCount) {
+    gen = { status: 'no_match', answer: config.qa.noAnswerText, used: [], tokens: 0 };
+  } else {
+    gen = await answerGen.generateAnswer({ question, retrievalQuery, segments: scored, history: turns });
+  }
+  if (gen.status === 'answered' && answerGen.isNoAnswerReply(gen.answer)) gen = { ...gen, status: 'no_match', answer: config.qa.noAnswerText, used: [] };
+  const sources = gen.status === 'answered'
+    ? gen.used.map((i) => scored[i]).filter(Boolean).map((s) => toSource(s, db.videos.findById(s.videoId)))
+    : [];
+  const tokens = gen.tokens || (charLength(question) + charLength(gen.answer) + scored.reduce((n, s) => n + charLength(s.text), 0));
+  const trace = buildTrace({
+    mode: 'retrieval', question, retrievalQuery, terms, scored, candidateCount, scopeVideoCount,
+    used: gen.status === 'answered' ? gen.used : [],
+  });
+  return { gen, scored, sources, tokens, trace, scopeVideoCount, candidateCount };
+}
+
+/** 評測用：單次提問（不走 FAQ、沒有對話脈絡、不記錄提問與用量、不受每日上限限制） */
+async function answerOnce(course, question) {
+  const q = validateQuestion(question);
+  const started = Date.now();
+  const qVec = await embedding.embedQuery(q);
+  const r = await retrieveAndAnswer({ course, question: q, retrievalQuery: q, qVec });
+  return { status: r.gen.status, answer: r.gen.answer, sources: r.sources, scored: r.scored, trace: r.trace, latencyMs: Date.now() - started };
+}
+
 /** 學生（或課程管理者預覽）提問 */
 async function ask(user, { courseId, question, history = [], channel = 'web', conversationId = null }) {
   const { q, course } = precheck(user, courseId, question);
@@ -195,23 +228,8 @@ async function ask(user, { courseId, question, history = [], channel = 'web', co
       }
     }
 
-    const { scored, scopeVideoCount, candidateCount, terms } = retrieve(course, qVec, config.qa.topK, retrievalQuery);
-    let gen;
-    if (!candidateCount) {
-      logEvent('qa_scope_empty', { userId: user._id, courseId, meta: { scopeVideoCount } });
-      gen = { status: 'no_match', answer: config.qa.noAnswerText, used: [], tokens: 0 };
-    } else {
-      gen = await answerGen.generateAnswer({ question: q, retrievalQuery, segments: scored, history: turns });
-    }
-    if (gen.status === 'answered' && answerGen.isNoAnswerReply(gen.answer)) gen = { ...gen, status: 'no_match', answer: config.qa.noAnswerText, used: [] };
-    const sources = gen.status === 'answered'
-      ? gen.used.map((i) => scored[i]).filter(Boolean).map((s) => toSource(s, db.videos.findById(s.videoId)))
-      : [];
-    const tokens = gen.tokens || (charLength(q) + charLength(gen.answer) + scored.reduce((n, s) => n + charLength(s.text), 0));
-    const trace = buildTrace({
-      mode: 'retrieval', question: q, retrievalQuery, terms, scored, candidateCount, scopeVideoCount,
-      used: gen.status === 'answered' ? gen.used : [],
-    });
+    const { gen, scored, sources, tokens, trace, scopeVideoCount, candidateCount } = await retrieveAndAnswer({ course, question: q, retrievalQuery, qVec, turns });
+    if (!candidateCount) logEvent('qa_scope_empty', { userId: user._id, courseId, meta: { scopeVideoCount } });
     const rec = recordQuestion({
       ...base, retrievalQuery, answer: gen.answer, status: gen.status, faqHit: false, sources, trace,
       retrieved: scored.map((s) => ({ segmentId: s.segmentId, videoId: s.videoId, score: s.score })),
@@ -252,4 +270,4 @@ function myRecentQuestions(user, { courseId, limit = 10 } = {}) {
     }));
 }
 
-module.exports = { ask, precheck, validateQuestion, quotaInfo, dailyLimitFor, todayCount, contextualize, retrieve, presentSources, myRecentQuestions };
+module.exports = { ask, answerOnce, precheck, validateQuestion, quotaInfo, dailyLimitFor, todayCount, contextualize, retrieve, presentSources, myRecentQuestions };

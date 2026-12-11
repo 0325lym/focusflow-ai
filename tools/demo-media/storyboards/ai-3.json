@@ -1,0 +1,73 @@
+{
+  "stamp": "fb1178ed2acc",
+  "source": "gemini:gemini-3.5-flash-lite",
+  "scenes": [
+    {
+      "layout": "definition",
+      "title": "神經網路與深度學習",
+      "items": [
+        {
+          "at": 1,
+          "label": "神經元",
+          "text": "接收輸入、加權相加，再經過激勵函數輸出"
+        },
+        {
+          "at": 5,
+          "label": "深度",
+          "text": "指的是神經網路有很多層，也就是隱藏層很多"
+        }
+      ],
+      "code": "",
+      "first": 0,
+      "last": 5
+    },
+    {
+      "layout": "compare",
+      "title": "訓練神經網路",
+      "items": [
+        {
+          "at": 7,
+          "label": "反向傳播",
+          "text": "根據預測的誤差去調整每一層的權重"
+        },
+        {
+          "at": 8,
+          "label": "梯度下降法",
+          "text": "一步一步往誤差變小的方向走"
+        },
+        {
+          "at": 9,
+          "label": "學習率影響",
+          "text": "太大會跳來跳去，太小會訓練得很慢"
+        }
+      ],
+      "code": "",
+      "first": 6,
+      "last": 10
+    },
+    {
+      "layout": "bullets",
+      "title": "深度學習架構與應用",
+      "items": [
+        {
+          "at": 11,
+          "label": "應用限制",
+          "text": "在醫療或金融需要解釋的領域使用要特別小心"
+        },
+        {
+          "at": 12,
+          "label": "常見架構",
+          "text": "CNN擅長影像，RNN和Transformer擅長處理序列和語言"
+        },
+        {
+          "at": 13,
+          "label": "重點整理",
+          "text": "使用多層神經網路，靠大量資料和運算能力發揮威力"
+        }
+      ],
+      "code": "",
+      "first": 11,
+      "last": 14
+    }
+  ]
+}

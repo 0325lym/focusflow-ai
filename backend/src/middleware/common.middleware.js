@@ -25,6 +25,11 @@ function errorHandler(err, req, res, _next) {
   let e = err;
   if (err && err.type === 'entity.parse.failed') e = E.badRequest('INVALID_JSON', '請求內容不是有效的 JSON');
   if (err && err.type === 'entity.too.large') e = E.badRequest('PAYLOAD_TOO_LARGE', '請求內容過大');
+  // 靜態檔案（express.static）找不到檔案或範圍不合法時帶的是 4xx 狀態碼，不是伺服器錯誤
+  const st = err && (err.status || err.statusCode);
+  if (!(e instanceof AppError) && Number.isInteger(st) && st >= 400 && st < 500) {
+    e = new AppError(st, st === 404 ? 'NOT_FOUND' : 'REQUEST_ERROR', st === 404 ? '找不到檔案' : '請求無法處理');
+  }
   if (!(e instanceof AppError)) {
     console.error('[error]', req.method, req.originalUrl, err);
     e = new AppError(500, 'INTERNAL_ERROR', '系統發生錯誤，請稍後再試');

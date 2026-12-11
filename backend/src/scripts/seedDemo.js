@@ -18,6 +18,7 @@ const { getDb, COLLECTIONS } = require('../db');
 const { hashPassword } = require('../services/auth.service');
 const embedding = require('../services/embedding.service');
 const { segmentTranscript } = require('../utils/transcript');
+const { demoMediaFor } = require('./demoMedia');
 const { dirs } = require('../middleware/upload.middleware');
 const content = require('./demoContent');
 
@@ -141,8 +142,10 @@ function resetAll() {
   }
 }
 
-async function createVideo(db, course, teacher, v, index) {
-  const cues = buildCues(v.sentences);
+async function createVideo(db, course, courseKey, teacher, v, index) {
+  // 有產生好的動畫影片時，用影片旁白的真實時間軸；否則用估計的語速
+  const media = demoMediaFor(`${courseKey}-${index + 1}`, v.sentences);
+  const cues = media ? media.cues : buildCues(v.sentences);
   const segs = segmentTranscript(cues, {
     maxChars: config.pipeline.segmentMaxChars,
     maxSentences: config.pipeline.segmentMaxSentences,
@@ -152,11 +155,11 @@ async function createVideo(db, course, teacher, v, index) {
   const ctr = embedding.contract();
   const fileName = `demo-${course._id}-${index + 1}.srt`;
   fs.writeFileSync(path.join(dirs.transcripts, fileName), toSrt(cues), 'utf8');
-  const durationSec = Math.ceil(cues[cues.length - 1].end + 2);
+  const durationSec = media ? media.durationSec : Math.ceil(cues[cues.length - 1].end + 2);
   const now = new Date().toISOString();
   const video = db.videos.insert({
     courseId: course._id, uploaderId: teacher._id, title: v.title, batchId: null,
-    source: { type: 'demo', originalName: `${v.title}.srt` },
+    source: { type: 'demo', originalName: `${v.title}.srt`, ...(media ? { mediaFile: media.mediaFile } : {}) },
     transcript: { fileName, originalName: `${v.title}.srt` },
     durationSec,
     processing: { status: 'completed', stage: 'done', attempts: 1, queuedAt: now, startedAt: now, completedAt: now, failedAt: null, error: null },
@@ -232,7 +235,7 @@ async function ensureBaseline({ log = () => {}, reset = false } = {}) {
     const course = db.courses.insert({ title: c.title, description: c.description, status: c.status, teacherId: teacher._id, videoIds: [] });
     const videoIds = [];
     for (let i = 0; i < c.videos.length; i += 1) {
-      const v = await createVideo(db, course, teacher, c.videos[i], i);
+      const v = await createVideo(db, course, c.key, teacher, c.videos[i], i);
       videoIds.push(v._id);
     }
     courses[c.key] = db.courses.update(course._id, { videoIds });

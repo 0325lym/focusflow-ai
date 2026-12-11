@@ -6,3 +6,6 @@ backend/data/
 .claude/
 *.log
 .DS_Store
+
+# 示範影片產生時的暫存（旁白 WAV、預覽圖）
+tools/demo-media/.work/
