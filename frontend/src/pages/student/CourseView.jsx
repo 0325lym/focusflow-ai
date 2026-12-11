@@ -11,6 +11,30 @@ import { PageHeader, useAsync, Loading, ErrorBox, ProgressBar, Badge, Tabs, fmtS
 import Player from '../../components/Player';
 import QAPanel from '../../components/QAPanel';
 import LineQrModal from '../../components/LineQrModal';
+import HeatStrip from '../../components/HeatStrip';
+
+function SummaryList({ state, onSeek }) {
+  if (state.error) return <div className="muted pad">重點摘要暫時無法產生，請稍後再試</div>;
+  if (!state.data) return <Loading text="整理重點中…" />;
+  const { points, provider } = state.data;
+  if (!points.length) return <div className="muted pad">這支影片還沒有逐字稿，無法整理重點</div>;
+  return (
+    <div className="summary">
+      <ol className="summary-list">
+        {points.map((p) => (
+          <li key={p.startSec}>
+            <button type="button" className="summary-time" onClick={() => onSeek(p.startSec)} aria-label={`跳到 ${fmtSec(p.startSec)}`}>▶ {fmtSec(p.startSec)}</button>
+            <div>
+              {p.title && <div className="strong">{p.title}</div>}
+              <div>{p.text}</div>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="muted small">{String(provider).startsWith('gemini') ? '由 Gemini 依課程片段整理' : '從課程片段擷取代表句'}</div>
+    </div>
+  );
+}
 
 function TranscriptList({ segments, current, onSeek }) {
   const boxRef = useRef(null);
@@ -36,10 +60,11 @@ function TranscriptList({ segments, current, onSeek }) {
   );
 }
 
-export default function CourseView() {
+export default function CourseView({ manage = false }) {
   const { courseId } = useParams();
   const [params, setParams] = useSearchParams();
-  const { meta } = useAuth();
+  const { meta, user } = useAuth();
+  const base = user?.role === 'admin' ? '/admin' : user?.role === 'teacher' ? '/teacher' : '/student';
   const toast = useToast();
   const course = useAsync(() => get(`/courses/${courseId}`), [courseId]);
   const [videoId, setVideoId] = useState(null);
@@ -51,10 +76,13 @@ export default function CourseView() {
   const [myQs, setMyQs] = useState(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [watchedPct, setWatchedPct] = useState(0);
+  const [heat, setHeat] = useState({ data: null, error: null });
+  const [summary, setSummary] = useState({ data: null, error: null });
   const watch = useRef({ prev: null, secs: new Set(), done: false, sending: false });
   const handledParam = useRef('');
 
-  const videos = useMemo(() => course.data?.videos || [], [course.data]);
+  // 教師預覽：只看得到學生也看得到的影片（處理完成）
+  const videos = useMemo(() => (course.data?.videos || []).filter((v) => !manage || v.processing?.status === 'completed'), [course.data, manage]);
   const video = videos.find((v) => v._id === videoId) || null;
   const courseVideoIds = useMemo(() => videos.map((v) => v._id), [videos]);
 
@@ -88,6 +116,10 @@ export default function CourseView() {
     setDuration(v?.durationSec || 0);
     setSegments([]);
     get(`/courses/${courseId}/videos/${videoId}/transcript`).then((s) => alive && setSegments(s)).catch(() => {});
+    setHeat({ data: null, error: null });
+    setSummary({ data: null, error: null });
+    get(`/courses/${courseId}/videos/${videoId}/heatmap`).then((d) => alive && setHeat({ data: d, error: null })).catch((e) => alive && setHeat({ data: null, error: e }));
+    get(`/courses/${courseId}/videos/${videoId}/summary`).then((d) => alive && setSummary({ data: d, error: null })).catch((e) => alive && setSummary({ data: null, error: e }));
     post(`/courses/${courseId}/videos/${videoId}/open`).catch(() => {});
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,6 +130,12 @@ export default function CourseView() {
   }, [tab, courseId]);
 
   const dur = duration || video?.durationSec || 0;
+
+  // 學生問完一題，熱區可能改變
+  const refreshHeat = useCallback(() => {
+    if (!videoId) return;
+    get(`/courses/${courseId}/videos/${videoId}/heatmap`).then((d) => setHeat({ data: d, error: null })).catch(() => {});
+  }, [courseId, videoId]);
 
   const onTime = useCallback((t) => {
     setCurrent(t);
@@ -146,7 +184,7 @@ export default function CourseView() {
     return (
       <div className="page">
         <ErrorBox error={course.error} onRetry={course.reload} />
-        <Link to="/student/courses">← 回到我的課程</Link>
+        <Link to={`${base}/courses`}>{manage ? '← 回課程管理' : '← 回到我的課程'}</Link>
       </div>
     );
   }
@@ -154,8 +192,8 @@ export default function CourseView() {
 
   return (
     <div className="page">
-      <PageHeader title={c.title} subtitle={`授課教師：${c.teacherName || '—'}`}
-        actions={(
+      <PageHeader title={c.title} subtitle={manage ? '教師預覽・以學生的畫面檢視這門課' : `授課教師：${c.teacherName || '—'}`}
+        actions={manage ? <Link className="btn btn-sm" to={`${base}/courses`}>← 回課程管理</Link> : (
           <>
             <div className="progress-inline">
               <span className="small muted">課程進度 {c.progress}%</span>
@@ -165,25 +203,28 @@ export default function CourseView() {
           </>
         )} />
       {!videos.length ? (
-        <Empty icon="🎞️" title="這門課還沒有可觀看的影片">老師上傳的影片處理完成後就會出現在這裡。</Empty>
+        <Empty icon="🎞️" title="這門課還沒有可觀看的影片">{manage ? '影片處理完成後，學生就看得到，這裡也會出現。' : '老師上傳的影片處理完成後就會出現在這裡。'}</Empty>
       ) : (
         <div className="course-layout">
           <div className="course-main">
             <Player video={video} segments={segments} seekTo={seekTo} onTime={onTime} onDuration={setDuration} />
+            <HeatStrip data={heat.data} error={heat.error} current={current} onSeek={seekInVideo} manage={manage} />
             <div className="video-meta">
               <div>
                 <h2>{video?.title}</h2>
                 <div className="muted small">
-                  {dur ? `長度 ${fmtSec(dur)}・` : ''}本次已觀看 {watchedPct}%
-                  {video?.watched ? <Badge tone="green">✓ 已完成</Badge> : <span>（觀看達 80% 記為完成）</span>}
+                  {dur ? `長度 ${fmtSec(dur)}` : ''}
+                  {!manage && <>・本次已觀看 {watchedPct}%{video?.watched ? <Badge tone="green">✓ 已完成</Badge> : <span>（觀看達 80% 記為完成）</span>}</>}
                 </div>
               </div>
             </div>
             <Tabs value={tab} onChange={setTab} tabs={[
               { value: 'videos', label: '影片清單', count: videos.length },
+              { value: 'summary', label: '重點摘要' },
               { value: 'transcript', label: '逐字稿' },
-              { value: 'mine', label: '我的提問' },
+              ...(manage ? [] : [{ value: 'mine', label: '我的提問' }]),
             ]} />
+            {tab === 'summary' && <SummaryList state={summary} onSeek={seekInVideo} />}
             {tab === 'videos' && (
               <div className="playlist">
                 {videos.map((v, i) => (
@@ -218,7 +259,7 @@ export default function CourseView() {
             )}
           </div>
           <aside className="course-aside">
-            <QAPanel courseId={courseId} courseVideoIds={courseVideoIds} onJump={jump} maxLen={meta?.limits?.maxQuestionLength || 50} />
+            <QAPanel courseId={courseId} courseVideoIds={courseVideoIds} onJump={jump} onAnswered={refreshHeat} maxLen={meta?.limits?.maxQuestionLength || 50} />
           </aside>
         </div>
       )}

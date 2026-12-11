@@ -42,7 +42,7 @@ function SourceCard({ s, i, playable, onJump }) {
   );
 }
 
-export default function QAPanel({ courseId, courseVideoIds, onJump, maxLen = 50 }) {
+export default function QAPanel({ courseId, courseVideoIds, onJump, onAnswered, maxLen = 50 }) {
   const toast = useToast();
   const [convs, setConvs] = useState([]);
   const [activeId, setActiveId] = useState(null);
@@ -118,6 +118,7 @@ export default function QAPanel({ courseId, courseVideoIds, onJump, maxLen = 50 
         setActiveId(convId);
       }
       applyResult(r, tempId);
+      if (r.assistantMessage) onAnswered?.();
       loadConvs().catch(() => {});
     } catch (err) {
       setMessages((ms) => ms.filter((m) => m._id !== tempId));
@@ -136,6 +137,7 @@ export default function QAPanel({ courseId, courseVideoIds, onJump, maxLen = 50 
     try {
       const r = await post(`/conversations/${activeId}/messages/${m._id}/retry`);
       applyResult(r, m._id);
+      if (r.assistantMessage) onAnswered?.();
     } catch (err) {
       setMessages((ms) => ms.map((x) => (x._id === m._id ? { ...x, status: 'failed', error: err.message } : x)));
       setError(err.message);

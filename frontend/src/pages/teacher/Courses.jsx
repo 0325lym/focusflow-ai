@@ -157,6 +157,7 @@ export default function TeacherCourses({ admin = false }) {
                     </div>
                   </div>
                   <div className="row gap-xs wrap">
+                    <Link className="btn btn-sm" to={`${base}/courses/${c._id}/preview`} title="用學生的畫面檢視這門課：影片、重點摘要、提問熱區">👁 預覽</Link>
                     <button type="button" className="btn btn-sm" onClick={() => setModal({ kind: 'students', course: c })}>👥 學生</button>
                     <button type="button" className="btn btn-sm" onClick={() => setModal({ kind: 'questions', course: c })}>💬 提問</button>
                     <button type="button" className="btn btn-sm" onClick={() => setModal({ kind: 'faq', course: c })}>⚡ FAQ</button>

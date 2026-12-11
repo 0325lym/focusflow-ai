@@ -118,6 +118,7 @@ export default function App() {
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<TeacherDashboard />} />
         <Route path="courses" element={<TeacherCourses />} />
+        <Route path="courses/:courseId/preview" element={<CourseView manage />} />
         <Route path="upload" element={<Upload />} />
         <Route path="short-scripts" element={<ShortScripts />} />
         <Route path="short-review" element={<ShortReview />} />
@@ -128,6 +129,7 @@ export default function App() {
         <Route path="/admin/overview" element={<AdminOverview />} />
         <Route path="/admin/users" element={<AdminUsers />} />
         <Route path="/admin/courses" element={<TeacherCourses admin />} />
+        <Route path="/admin/courses/:courseId/preview" element={<CourseView manage />} />
         <Route path="/admin/videos" element={<AdminVideos />} />
         <Route path="/admin/upload" element={<Upload />} />
         <Route path="/admin/feedback" element={<AdminFeedback />} />

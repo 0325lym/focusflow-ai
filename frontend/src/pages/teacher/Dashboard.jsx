@@ -43,12 +43,14 @@ export default function TeacherDashboard() {
             </div>
             <div className="card">
               <h2>最常被引用的影片</h2>
-              <p className="muted small">AI 回答時引用次數最多的影片，代表學生最常在這裡卡關</p>
+              <p className="muted small">AI 回答時引用次數最多的影片，代表學生最常在這裡卡關。點影片名稱可以看到它的提問熱區</p>
               {!data.mostCited.length ? <div className="muted">目前還沒有引用紀錄</div> : (
                 <div className="bars">
                   {data.mostCited.map((m) => (
                     <div key={m.videoId} className="bar-row">
-                      <span className="bar-label" title={m.title}>{m.title}{!m.available && '（已下架）'}</span>
+                      {m.available && m.courseId
+                        ? <Link className="bar-label link" title={`預覽：${m.title}`} to={`/teacher/courses/${m.courseId}/preview?video=${m.videoId}`}>{m.title}</Link>
+                        : <span className="bar-label" title={m.title}>{m.title}{!m.available && '（已下架）'}</span>}
                       <span className="bar-track"><span className="bar-fill" style={{ width: `${(m.count / maxCited) * 100}%` }} /></span>
                       <span className="bar-val">{m.count}</span>
                     </div>

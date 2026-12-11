@@ -263,3 +263,14 @@ test('重點摘要：學生可讀並快取，片段數改變就重算，無權�
   const st3 = await s.login(...DEMO.student3);
   assert.equal((await s.req('GET', path, { token: st3 })).status, 403);
 });
+
+test('教師首頁「最常被引用的影片」附上可預覽的課程', async () => {
+  const d = (await s.req('GET', '/stats/teacher', { token: tt })).data;
+  assert.ok(d.mostCited.length > 0);
+  const mine = new Set((await s.req('GET', '/courses', { token: tt })).data.map((c) => c._id));
+  for (const m of d.mostCited.filter((x) => x.available)) {
+    assert.ok(mine.has(m.courseId), `${m.title} 應附上老師自己的課程`);
+    const c = (await s.req('GET', `/courses/${m.courseId}`, { token: tt })).data;
+    assert.ok(c.videos.some((v) => v._id === m.videoId));
+  }
+});

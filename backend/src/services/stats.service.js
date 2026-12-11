@@ -56,7 +56,9 @@ function teacherDashboard(user) {
     const v = db.videos.findById(videoId);
     const anyQ = questions.find((q) => (q.sources || []).some((s) => s.videoId === videoId));
     const src = anyQ?.sources.find((s) => s.videoId === videoId);
-    return { videoId, title: v ? v.title : `${src?.videoTitle || '影片'}（內容已下架）`, available: !!v, count };
+    // 連到課程預覽用：取第一門包含這支影片、且由這位使用者管理的課程
+    const course = courses.find((c) => (c.videoIds || []).includes(videoId));
+    return { videoId, courseId: course?._id || null, title: v ? v.title : `${src?.videoTitle || '影片'}（內容已下架）`, available: !!v, count };
   });
   const recentVideos = videos.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 6).map((v) => ({
     _id: v._id, title: v.title, courseTitle: db.courses.findById(v.courseId)?.title || '', status: v.processing?.status,

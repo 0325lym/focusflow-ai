@@ -605,3 +605,25 @@ details > summary { cursor: pointer; }
 .trace-metric { display: inline-flex; align-items: center; gap: .3rem; }
 .trace-bar { display: inline-block; width: 46px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .trace-bar > span { display: block; height: 100%; background: var(--brand); }
+
+/* ---------- 提問熱區 ---------- */
+.heat { margin-top: .5rem; }
+.heat-loading { height: 38px; }
+.heat-head { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; margin-bottom: .3rem; }
+.heat-track { position: relative; display: flex; gap: 2px; height: 22px; }
+.heat-bin { flex: 1; min-width: 0; border: none; border-radius: 3px; padding: 0; cursor: pointer; transition: transform .1s, outline-color .1s; outline: 2px solid transparent; outline-offset: 1px; }
+.heat-bin:hover { transform: scaleY(1.25); }
+.heat-bin.selected { outline-color: var(--amber); }
+.heat-marker { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--red); border-radius: 1px; pointer-events: none; transform: translateX(-1px); }
+.heat-questions { margin-top: .5rem; border: 1px solid var(--line); border-radius: 10px; padding: .55rem .7rem; background: #fff; }
+.heat-questions ul { list-style: none; margin: .35rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .25rem; }
+.heat-questions li { display: flex; justify-content: space-between; gap: .6rem; font-size: .88rem; }
+
+/* ---------- 重點摘要 ---------- */
+.summary { display: flex; flex-direction: column; gap: .6rem; padding: .3rem 0; }
+.summary-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .55rem; }
+.summary-list li { display: flex; gap: .7rem; align-items: flex-start; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: .6rem .7rem; }
+.summary-time { flex: none; border: 1px solid var(--brand-100); background: var(--brand-50); color: var(--brand-600); border-radius: 999px; padding: .15rem .6rem; font: inherit; font-size: .8rem; cursor: pointer; font-variant-numeric: tabular-nums; }
+.summary-time:hover { background: var(--brand-100); }
+a.bar-label.link { color: var(--brand); text-decoration: none; }
+a.bar-label.link:hover { text-decoration: underline; }
