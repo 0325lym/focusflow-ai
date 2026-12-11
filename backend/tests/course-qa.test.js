@@ -152,3 +152,61 @@ test('LINE：簽章錯誤回 401；綁定碼 → 綁定 → 切換課程 → 提
   assert.equal((await s.req('GET', '/line/status', { token: st })).data.bound, false);
   await sleep(10);
 });
+
+// ---------------- 檢索過程 trace ----------------
+function unlimited(email) {
+  const u = s.getDb().users.findOne({ email });
+  return s.req('PATCH', `/admin/users/${u._id}`, { token: at, body: { dailyAskLimit: -1 } });
+}
+
+test('提問回傳檢索過程 trace：分數、關鍵詞與採用標記', async () => {
+  await unlimited(DEMO.student[0]);
+  const r = await s.req('POST', '/qa/ask', { token: st, body: { courseId: ai._id, question: '訓練集、驗證集和測試集怎麼分？' } });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.status, 'answered');
+  const t = r.data.trace;
+  assert.equal(t.mode, 'retrieval');
+  assert.ok(t.terms.length > 0);
+  assert.equal(t.lexicalWeight, 0.3);
+  assert.equal(t.faq, null);
+  assert.ok(t.embedding.model && t.embedding.dims > 0);
+  assert.ok(t.candidates.length > 0 && t.candidates.length <= t.topK);
+  for (const c of t.candidates) {
+    assert.ok(Math.abs(c.rank - (c.cos + 0.3 * c.lexical)) < 0.001);
+    assert.ok([...c.preview].length <= 40);
+    assert.ok(c.matchedTerms.every((w) => t.terms.includes(w)));
+  }
+  assert.deepEqual(t.candidates.filter((c) => c.used).map((c) => c.segmentId).sort(), r.data.sources.map((x) => x.segmentId).sort());
+  const ranks = t.candidates.map((c) => c.rank);
+  assert.deepEqual(ranks, [...ranks].sort((a, b) => b - a));
+  const rec = s.getDb().questions.findById(r.data.questionId);
+  assert.equal(rec.trace.mode, 'retrieval');
+});
+
+test('FAQ 命中時 trace 顯示相似度與門檻', async () => {
+  await unlimited(DEMO.student[0]);
+  await unlimited(DEMO.student2[0]);
+  const q = '測試集什麼時候才使用？';
+  const first = await s.req('POST', '/qa/ask', { token: st, body: { courseId: ai._id, question: q } });
+  assert.equal(first.data.status, 'answered');
+  const st2 = await s.login(...DEMO.student2);
+  const second = await s.req('POST', '/qa/ask', { token: st2, body: { courseId: ai._id, question: q } });
+  assert.equal(second.data.faqHit, true);
+  const t = second.data.trace;
+  assert.equal(t.mode, 'faq');
+  assert.equal(t.faq.threshold, 0.95);
+  assert.ok(t.faq.similarity >= t.faq.threshold);
+  assert.equal(t.faq.matchedQuestion, q);
+  assert.deepEqual(t.candidates, []);
+});
+
+test('對話訊息帶 trace，重新載入仍在', async () => {
+  await unlimited(DEMO.student[0]);
+  const conv = await s.req('POST', '/conversations', { token: st, body: { courseId: ai._id } });
+  const m = await s.req('POST', `/conversations/${conv.data._id}/messages`, { token: st, body: { content: '強化學習靠什麼來學習？' } });
+  assert.equal(m.data.assistantMessage.trace.mode, 'retrieval');
+  const { messages } = (await s.req('GET', `/conversations/${conv.data._id}/messages`, { token: st })).data;
+  const reply = messages.find((x) => x.role === 'assistant');
+  assert.equal(reply.trace.mode, 'retrieval');
+  assert.ok(reply.trace.candidates.length > 0);
+});

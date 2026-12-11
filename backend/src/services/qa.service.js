@@ -99,15 +99,45 @@ function retrieve(course, queryVec, topK = config.qa.topK, queryText = '') {
   const scored = candidates.map((s) => {
     const cos = cosineSimilarity(queryVec, s.embedding);
     const lexical = terms.length ? termOverlap(terms, s.text) / terms.length : 0;
-    return { s, cos, rank: cos + lexical * LEXICAL_WEIGHT };
+    return { s, cos, lexical, rank: cos + lexical * LEXICAL_WEIGHT };
   })
     .sort((a, b) => b.rank - a.rank)
     .slice(0, topK)
-    .map(({ s, cos }) => ({
-      segmentId: s._id, videoId: s.videoId, videoTitle: titleOf.get(s.videoId)?.title || '', startSec: s.startSec, endSec: s.endSec,
-      text: s.text, score: Math.round(cos * 10000) / 10000, atlasScore: Math.round(toAtlasScore(cos) * 10000) / 10000,
-    }));
-  return { scored, scopeVideoCount: vids.length, candidateCount: candidates.length };
+    .map(({ s, cos, lexical, rank }) => {
+      const lower = String(s.text || '').normalize('NFKC').toLowerCase();
+      return {
+        segmentId: s._id, videoId: s.videoId, videoTitle: titleOf.get(s.videoId)?.title || '', startSec: s.startSec, endSec: s.endSec,
+        text: s.text, score: round4(cos), atlasScore: round4(toAtlasScore(cos)),
+        cos: round4(cos), lexical: round4(lexical), rank: round4(rank), matchedTerms: terms.filter((w) => lower.includes(w)),
+      };
+    });
+  return { scored, scopeVideoCount: vids.length, candidateCount: candidates.length, terms };
+}
+
+const round4 = (x) => Math.round(x * 10000) / 10000;
+
+/** 檢索過程（給前端「檢索過程」面板）：只存分數與片段開頭，不存全文 */
+function buildTrace({ mode, question, retrievalQuery, terms = [], scored = [], used = [], candidateCount = 0, scopeVideoCount = 0, faq = null }) {
+  const ctr = embedding.contract();
+  const usedSet = new Set(used);
+  return {
+    mode,
+    question,
+    retrievalQuery,
+    contextualized: retrievalQuery !== question,
+    terms,
+    embedding: { provider: ctr.provider, model: ctr.model, dims: ctr.dims },
+    lexicalWeight: LEXICAL_WEIGHT,
+    topK: config.qa.topK,
+    candidateCount,
+    scopeVideoCount,
+    candidates: scored.map((c, i) => ({
+      segmentId: c.segmentId, videoId: c.videoId, videoTitle: c.videoTitle, startSec: c.startSec, endSec: c.endSec,
+      preview: [...String(c.text || '')].slice(0, 40).join(''),
+      cos: c.cos, lexical: c.lexical, matchedTerms: c.matchedTerms, rank: c.rank, used: usedSet.has(i),
+    })),
+    faq,
+  };
 }
 
 function toSource(seg, video) {
@@ -148,17 +178,21 @@ async function ask(user, { courseId, question, history = [], channel = 'web', co
       const hit = faqCache.lookup(courseId, q, qVec);
       if (hit) {
         const sources = (hit.faq.sources || []).map((s) => toSource(s, db.videos.findById(s.videoId)));
+        const trace = buildTrace({
+          mode: 'faq', question: q, retrievalQuery,
+          faq: { similarity: round4(hit.similarity), threshold: config.qa.faqSimilarity, matchedQuestion: hit.faq.question },
+        });
         const rec = recordQuestion({
           ...base, retrievalQuery, answer: hit.faq.answer, status: 'answered', faqHit: true, faqId: hit.faq._id,
-          faqSimilarity: Math.round(hit.similarity * 10000) / 10000, sources, embedding: qVec, embeddingModel: ctr.model,
+          faqSimilarity: round4(hit.similarity), sources, trace, embedding: qVec, embeddingModel: ctr.model,
           embeddingDims: ctr.dims, tokens: charLength(q), latencyMs: Date.now() - started,
         });
         logEvent('ask', { userId: user._id, courseId, meta: { channel, status: 'answered', faqHit: true } });
-        return { questionId: rec._id, status: 'answered', answer: hit.faq.answer, sources, faqHit: true, quota: quotaInfo(user) };
+        return { questionId: rec._id, status: 'answered', answer: hit.faq.answer, sources, faqHit: true, trace, quota: quotaInfo(user) };
       }
     }
 
-    const { scored, scopeVideoCount, candidateCount } = retrieve(course, qVec, config.qa.topK, retrievalQuery);
+    const { scored, scopeVideoCount, candidateCount, terms } = retrieve(course, qVec, config.qa.topK, retrievalQuery);
     let gen;
     if (!candidateCount) {
       logEvent('qa_scope_empty', { userId: user._id, courseId, meta: { scopeVideoCount } });
@@ -171,8 +205,12 @@ async function ask(user, { courseId, question, history = [], channel = 'web', co
       ? gen.used.map((i) => scored[i]).filter(Boolean).map((s) => toSource(s, db.videos.findById(s.videoId)))
       : [];
     const tokens = gen.tokens || (charLength(q) + charLength(gen.answer) + scored.reduce((n, s) => n + charLength(s.text), 0));
+    const trace = buildTrace({
+      mode: 'retrieval', question: q, retrievalQuery, terms, scored, candidateCount, scopeVideoCount,
+      used: gen.status === 'answered' ? gen.used : [],
+    });
     const rec = recordQuestion({
-      ...base, retrievalQuery, answer: gen.answer, status: gen.status, faqHit: false, sources,
+      ...base, retrievalQuery, answer: gen.answer, status: gen.status, faqHit: false, sources, trace,
       retrieved: scored.map((s) => ({ segmentId: s.segmentId, videoId: s.videoId, score: s.score })),
       embedding: qVec, embeddingModel: ctr.model, embeddingDims: ctr.dims, tokens, latencyMs: Date.now() - started,
     });
@@ -180,7 +218,7 @@ async function ask(user, { courseId, question, history = [], channel = 'web', co
       faqCache.store({ courseId, question: q, answer: gen.answer, sources: sources.map(({ youtubeLink, ...s }) => s), embedding: qVec });
     }
     logEvent('ask', { userId: user._id, courseId, meta: { channel, status: gen.status, faqHit: false } });
-    return { questionId: rec._id, status: gen.status, answer: gen.answer, sources, faqHit: false, quota: quotaInfo(user) };
+    return { questionId: rec._id, status: gen.status, answer: gen.answer, sources, faqHit: false, trace, quota: quotaInfo(user) };
   } catch (err) {
     if (err instanceof AppError && err.status < 500 && err.code !== 'AI_PROVIDER_ERROR') throw err;
     const rec = recordQuestion({

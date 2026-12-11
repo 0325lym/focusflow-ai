@@ -55,7 +55,7 @@ async function runAsk(user, conv, userMsg) {
     const done = db.messages.update(userMsg._id, { status: 'done', error: null, questionId: r.questionId });
     const reply = db.messages.insert({
       conversationId: conv._id, role: 'assistant', content: r.answer, status: 'done', seq: nextSeq(conv._id),
-      questionStatus: r.status, faqHit: r.faqHit, sources: r.sources, replyTo: userMsg._id, questionId: r.questionId,
+      questionStatus: r.status, faqHit: r.faqHit, sources: r.sources, trace: r.trace, replyTo: userMsg._id, questionId: r.questionId,
     });
     db.conversations.update(conv._id, (d) => { d.messageCount = db.messages.count({ conversationId: conv._id }); });
     return { userMessage: presentMessage(done), assistantMessage: presentMessage(reply), quota: r.quota };
