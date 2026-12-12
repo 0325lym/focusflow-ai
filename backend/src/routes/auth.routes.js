@@ -7,11 +7,13 @@ const { avatarUpload, wrap } = require('../middleware/upload.middleware');
 const auth = require('../services/auth.service');
 const mailer = require('../services/mailer.service');
 const line = require('../services/line.service');
+const guest = require('../services/guest.service');
 
 const r = express.Router();
 
 r.post('/auth/register', ah(async (req, res) => ok(res, auth.register(req.body || {}), 201)));
-r.post('/auth/login', ah(async (req, res) => ok(res, auth.login(req.body || {}, { allowAdmin: !req.isPublic }))));
+r.post('/auth/guest', ah(async (_req, res) => ok(res, guest.enter(), 201)));
+r.post('/auth/login', ah(async (req, res) => ok(res, auth.login(req.body || {}, { allowAdmin: !req.isPublic, allowDemo: !req.isVisitor }))));
 r.get('/auth/me', authenticate, ah(async (req, res) => ok(res, auth.me(req.user))));
 r.patch('/auth/me', authenticate, ah(async (req, res) => ok(res, auth.updateProfile(req.user, req.body || {}))));
 r.post('/auth/change-password', authenticate, ah(async (req, res) => {
@@ -32,7 +34,7 @@ r.get('/auth/avatar', authenticate, ah(async (req, res) => {
 /** 公開的前端設定（不含任何金鑰） */
 r.get('/meta', (req, res) => ok(res, {
   appName: 'FocusFlow AI',
-  features: { shortScripts: config.features.shortScripts, devTools: config.features.devTools && !req.isPublic, demoAccounts: config.features.devTools },
+  features: { shortScripts: config.features.shortScripts, devTools: config.features.devTools && !req.isPublic, demoAccounts: config.features.devTools && !req.isVisitor, guestLogin: config.features.guestLogin },
   limits: {
     maxQuestionLength: config.qa.maxQuestionLength, dailyAskLimit: config.qa.dailyAskLimit, // Cloudflare 通道單次上傳上限 100 MB
     maxVideoMb: req.isPublic ? Math.min(config.upload.maxVideoMb, 95) : config.upload.maxVideoMb,

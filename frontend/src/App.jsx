@@ -6,6 +6,7 @@ import Landing from './pages/public/Landing';
 import Login from './pages/public/Login';
 import Register from './pages/public/Register';
 import AdminLogin from './pages/public/AdminLogin';
+import QrPage from './pages/public/QrPage';
 import Profile from './pages/Profile';
 import StudentDashboard from './pages/student/Dashboard';
 import StudentCourses from './pages/student/Courses';
@@ -67,12 +68,16 @@ function RequireRole({ role, children }) {
 }
 
 function PublicOnly({ children, adminPortal = false }) {
-  const { status, user } = useAuth();
+  const { status, user, startPath } = useAuth();
+  const loc = useLocation();
   if (status === 'initializing') return <div className="center-page"><Loading /></div>;
   if (status === 'unavailable') return <Unavailable />;
   if (status === 'authenticated' && user) {
     if (adminPortal && user.role !== 'admin') return children;
-    return <Navigate to={HOME_OF[user.role]} replace />;
+    // 登入成功的當下這裡就會轉址，所以目的地要在這裡決定：訪客的示範課程 → 登入前要看的頁面 → 儀表板
+    const from = loc.state?.from;
+    const dest = startPath || (from?.startsWith(`/${user.role}/`) ? from : HOME_OF[user.role]);
+    return <Navigate to={dest} replace />;
   }
   return children;
 }
@@ -103,6 +108,7 @@ export default function App() {
       <Route path="/" element={<PublicOnly><Landing /></PublicOnly>} />
       <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
       <Route path="/register" element={<PublicOnly><Register /></PublicOnly>} />
+      <Route path="/qr" element={<QrPage />} />
       <Route path="/admin" element={<PublicOnly adminPortal><AdminLogin /></PublicOnly>} />
 
       <Route path="/student" element={<RequireRole role="student"><AppLayout /></RequireRole>}>

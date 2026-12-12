@@ -29,7 +29,8 @@ async function main() {
   const backend = `http://127.0.0.1:${config.port}`;
   await assertBackendRunning(backend);
   const code = newShareCode();
-  const gate = createShareProxy({ target: backend, code });
+  const visitorCode = newShareCode();
+  const gate = createShareProxy({ target: backend, code, visitorCode });
   await new Promise((r) => gate.listen(0, '127.0.0.1', r));
   let tunnel = null;
   let stopping = false;
@@ -53,12 +54,15 @@ async function main() {
   console.log(`
 ${ready ? '已公開，現在就能開啟。' : '通道已建立，但這台電腦還連不到它（DNS 可能還沒更新），請過一兩分鐘用手機試開。'}
 
-  分享這個連結（已含存取碼，點開就能進入）：
+  給老師或教授的連結（已含存取碼，可以登入示範學生和示範教師，不要投影出來）：
   ${tunnel.url}/?code=${code}
 
   或分開給：網址 ${tunnel.url}　存取碼 ${code}
 
-訪客可以用學生和老師的功能；管理員、LINE 模擬器和開發信箱只能在這台電腦的 ${backend.replace('127.0.0.1', 'localhost')} 使用。
+  投影用 QR code（在這台電腦開啟；掃描的人可以免註冊體驗，但不能登入示範帳號）：
+  http://localhost:${config.port}/qr#${encodeURIComponent(`${tunnel.url}/?code=${visitorCode}`)}
+
+管理員、LINE 模擬器和開發信箱只能在這台電腦的 ${backend.replace('127.0.0.1', 'localhost')} 使用。
 請保持這個視窗和 npm start 的視窗開著，電腦不要進入睡眠。按 Ctrl+C 結束，網址立刻失效。`);
 }
 

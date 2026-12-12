@@ -10,7 +10,9 @@
 const { E } = require('../utils/errors');
 
 function publicMode(req, _res, next) {
-  req.isPublic = req.headers['x-focusflow-public'] === '1';
+  const mode = req.headers['x-focusflow-public'];
+  req.isPublic = mode === '1' || mode === 'visitor';
+  req.isVisitor = mode === 'visitor'; // 掃投影 QR code 進來的：也不能登入密碼公開的示範帳號
   next();
 }
 

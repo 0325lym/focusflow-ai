@@ -131,6 +131,7 @@ cd backend; npm start
 | `GEMINI_API_KEY` | 設定後改用 Gemini 向量與回答（`EMBEDDING_PROVIDER`、`ANSWER_PROVIDER` 可個別指定） |
 | `GEMINI_ANSWER_MODEL` | 回答、重點摘要與短影音腳本使用的模型，預設 `gemini-3.5-flash-lite` |
 | `DAILY_ASK_LIMIT` | 每位學生每日提問次數，預設 5，`-1` 為不限 |
+| `GUEST_LOGIN_ENABLED`、`GUEST_DAILY_LIMIT` | 免註冊體驗示範課程（正式環境預設關閉）、每天最多幾個訪客帳號（預設 300） |
 | `LINE_CHANNEL_SECRET` / `LINE_CHANNEL_ACCESS_TOKEN` / `LINE_BOT_BASIC_ID` | 真的 LINE Bot（見下方「真的 LINE Bot」）。Webhook 網址為 `/api/v1/line/webhook` |
 | `SMTP_HOST` 等 | 寄送密碼重設信 |
 | `YOUTUBE_UPLOAD_MODE` | `mock`（預設）、`live`（需要 `YOUTUBE_CLIENT_ID` / `SECRET` / `REFRESH_TOKEN`）或 `disabled` |
@@ -138,6 +139,24 @@ cd backend; npm start
 | `JWT_SECRET` / `PROCESSING_SECRET` | 正式環境務必更換 |
 | `SHORT_SCRIPT_AUTOMATION_ENABLED` | 短影音功能開關 |
 | `FEEDBACK_SURVEY_URL` | 頂端列「使用回饋問卷」連結 |
+
+## 現場 QR code
+
+觀眾用手機掃描 → 按「免註冊，直接體驗」→ 進入示範課程提問。每個人有自己的訪客帳號，不會共用每日提問次數。有兩個網址可以做成 QR code：
+
+| | 完整版（這台電腦＋通道） | 展示版（GitHub Pages） |
+| --- | --- | --- |
+| AI 回答 | Gemini；額度用完時自動改用課程片段摘錄 | 課程片段摘錄 |
+| 資料 | 全場共用，老師的熱區會即時出現現場的提問 | 每支手機各自一份，互相看不到 |
+| 網址 | 每次啟動都不同，要當天產生 | 固定，可以先印在海報或簡報上 |
+| 什麼時候能用 | 電腦開著的時候 | 隨時 |
+| 怎麼開 | 執行 `npm run share`，開啟印出的「投影用 QR code」連結 | 開啟 <https://0325lym.github.io/focusflow-ai/qr> |
+
+建議現場投影完整版，另外準備展示版當備案。
+
+- 請觀眾用手機**相機**掃描。用 LINE 等 App 內建的掃描器開啟時，展示版可能無法執行。
+- QR code 進來的人不能登入示範帳號（密碼是公開的），所以不會有人在 demo 途中刪掉課程，或用掉示範學生的提問次數。
+- 訪客帳號每天上限由 `GUEST_DAILY_LIMIT` 設定（預設 300）；`GUEST_LOGIN_ENABLED=false` 可以關閉。
 
 ## 用通道暫時公開這台電腦上的完整版
 
@@ -151,7 +170,7 @@ cd backend; npm start
    npm run share
    ```
 
-4. 把畫面上印出的連結傳給對方，點開就能用。按 Ctrl+C 結束，網址立刻失效。
+4. 把畫面上印出的連結傳給對方，點開就能用。要給全場掃描時，改用同時印出的「投影用 QR code」（見上一節）。按 Ctrl+C 結束，網址立刻失效。
 
 注意事項：
 

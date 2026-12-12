@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const { startServer, DEMO } = require('./helpers');
 
 const CODE = 'abcd-efgh-jkmn';
+const VISITOR_CODE = 'pqrs-tuvw-xyz2';
 let s;
 let gate;
 let base;
@@ -13,7 +14,7 @@ let cookie;
 test.before(async () => {
   s = await startServer();
   const { createShareProxy } = require('../src/utils/shareProxy');
-  gate = createShareProxy({ target: s.origin, code: CODE });
+  gate = createShareProxy({ target: s.origin, code: CODE, visitorCode: VISITOR_CODE });
   await new Promise((r) => gate.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${gate.address().port}`;
   const r = await fetch(`${base}/login?role=teacher&code=${CODE}`, { redirect: 'manual' });
@@ -106,6 +107,33 @@ test('有存取碼也碰不到開發工具、內部 API 與 LINE Webhook；前�
   assert.equal(meta.features.demoAccounts, true);
   assert.ok(meta.limits.maxVideoMb <= 95, 'Cloudflare 單次上傳上限 100 MB');
   assert.equal((await s.req('GET', '/meta')).data.features.devTools, true, '本機仍可使用開發工具');
+});
+
+test('投影 QR code 用的訪客存取碼：可以免註冊體驗，但不能登入密碼公開的示範帳號', async () => {
+  const r = await fetch(`${base}/?code=${VISITOR_CODE}`, { redirect: 'manual' });
+  assert.equal(r.status, 302);
+  const visitorCookie = r.headers.get('set-cookie').split(';')[0];
+  assert.notEqual(visitorCookie, cookie);
+  const call = (path, options = {}) => via(path, { ...options, headers: { Cookie: visitorCookie, ...options.headers } });
+
+  const { features } = (await (await call('/api/v1/meta')).json()).data;
+  assert.equal(features.guestLogin, true);
+  assert.equal(features.demoAccounts, false);
+  assert.equal(features.devTools, false);
+
+  // 連續試很多次也不能把示範帳號鎖住，否則展示者自己會登入不了；自己帶標頭也沒用
+  for (let i = 0; i < 6; i += 1) {
+    for (const [email, password, role] of [DEMO.teacher, DEMO.student]) {
+      const login = await call('/api/v1/auth/login', { method: 'POST', body: { email, password: i ? 'wrong-password' : password, role }, headers: { 'X-FocusFlow-Public': '1' } });
+      assert.equal(login.status, 403);
+      assert.equal((await login.json()).error.code, 'DEMO_ACCOUNT_LOCAL_ONLY');
+    }
+  }
+  assert.equal((await loginVia(DEMO.teacher)).status, 200, '一般分享連結仍可用示範教師');
+
+  const guest = (await (await call('/api/v1/auth/guest', { method: 'POST', body: {} })).json()).data;
+  assert.equal((await call(`/api/v1/courses/${guest.courseId}`, { token: guest.token })).status, 200);
+  assert.equal((await call('/api/v1/dev/mail')).status, 404);
 });
 
 test('產生的存取碼夠長且每次不同', () => {

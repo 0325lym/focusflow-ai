@@ -16,6 +16,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [meta, setMeta] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [startPath, setStartPath] = useState(null); // 訪客進來後要直接打開的頁面
 
   const bootstrap = useCallback(async () => {
     setStatus('initializing');
@@ -70,8 +71,19 @@ export function AuthProvider({ children }) {
     return r.user;
   }, []);
 
+  /** 免註冊體驗：建立自己的訪客帳號，直接進入示範課程（由 App.jsx 的 PublicOnly 轉址） */
+  const enterAsGuest = useCallback(async () => {
+    const r = await post('/auth/guest', {});
+    setToken(r.token);
+    setUser(r.user);
+    setNotice(null);
+    setStartPath(`/student/courses/${r.courseId}`);
+    setStatus('authenticated');
+  }, []);
+
   const logout = useCallback(() => {
     setToken(null);
+    setStartPath(null);
     setUser(null);
     setStatus('anonymous');
   }, []);
@@ -83,8 +95,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(() => ({
-    status, user, meta, notice, setNotice, login, register, logout, refreshUser, setUser, retry: bootstrap,
-  }), [status, user, meta, notice, login, register, logout, refreshUser, bootstrap]);
+    status, user, meta, notice, startPath, setNotice, login, register, enterAsGuest, logout, refreshUser, setUser, retry: bootstrap,
+  }), [status, user, meta, notice, startPath, login, register, enterAsGuest, logout, refreshUser, bootstrap]);
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
 }

@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../auth';
 import { useDocumentTitle } from '../../ui';
+import GuestButton from '../../components/GuestButton';
 
 const FEATURES = [
   { icon: '🎯', title: '問題直接對到影片時間點', text: '看不懂就問，AI 助教只根據課程影片內容回答，並附上可點擊的參考片段，一鍵跳回老師講解的那一秒。' },
@@ -12,6 +14,8 @@ const FEATURES = [
 
 export default function Landing() {
   useDocumentTitle('');
+  const { meta } = useAuth();
+  const guest = meta?.features?.guestLogin;
   return (
     <div className="landing">
       <header className="landing-nav">
@@ -27,7 +31,8 @@ export default function Landing() {
           <h1>看課卡住了？<br /><span className="grad">問一句，就回到老師講的那一秒。</span></h1>
           <p className="lead">FocusFlow 把老師的課程影片變成可以提問的知識庫。回答只根據課程內容，附上影片時間點，讓你不用再拖著進度條找答案。</p>
           <div className="row gap-sm wrap">
-            <Link to="/login" className="btn btn-primary btn-lg">開始學習</Link>
+            {guest && <GuestButton />}
+            <Link to="/login" className={`btn btn-lg${guest ? '' : ' btn-primary'}`}>{guest ? '登入' : '開始學習'}</Link>
             <Link to="/login?role=teacher" className="btn btn-lg">我是老師</Link>
           </div>
         </div>
