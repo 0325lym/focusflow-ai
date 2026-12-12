@@ -114,3 +114,30 @@ test('產生的存取碼夠長且每次不同', () => {
   assert.match(a, /^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
   assert.notEqual(a, newShareCode());
 });
+
+test('啟動它的終端機被強制結束時，大門也會自己關掉（不會留在背景繼續對外）', async () => {
+  const { spawn } = require('node:child_process');
+  const path = require('node:path');
+  const script = path.join(__dirname, '../src/scripts/share.js');
+  // 模擬 npm：中間隔一層 shell 再啟動 share.js（Node 只會自動清掉直接啟動的子程序），然後強制結束最上層
+  const parent = spawn(process.execPath, ['-e', `
+    const c = require('node:child_process').spawn(${JSON.stringify(`"${process.execPath}" "${script}" --local`)}, { shell: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    c.stdout.on('data', (d) => process.stdout.write(d));
+    setInterval(() => {}, 1000);
+  `], { env: { ...process.env, PORT: new URL(s.origin).port }, stdio: ['ignore', 'pipe', 'ignore'] });
+  let out = '';
+  parent.stdout.on('data', (d) => { out += d; });
+  const until = async (fn, ms) => { for (let i = 0; i < ms / 100; i += 1) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 100)); } return false; };
+  try {
+    assert.ok(await until(() => /localhost:\d+/.test(out), 15000), `大門沒有啟動：${out}`);
+    const url = out.match(/http:\/\/localhost:\d+/)[0];
+    assert.equal((await fetch(url)).status, 401);
+    parent.kill('SIGKILL');
+    const closed = await until(() => fetch(url).then(() => false, () => true), 8000);
+    assert.ok(closed, '啟動它的程序結束後，大門仍然開著');
+  } finally {
+    parent.kill('SIGKILL');
+    const left = out.match(/pid (\d+)/); // 測試失敗時不留下背景程序
+    if (left) { try { process.kill(Number(left[1]), 'SIGKILL'); } catch { /* 已經結束 */ } }
+  }
+});

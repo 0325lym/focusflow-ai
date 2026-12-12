@@ -9,6 +9,7 @@
 const config = require('../config');
 const { createShareProxy, newShareCode } = require('../utils/shareProxy');
 const { openTunnel, assertBackendRunning } = require('../utils/cloudflared');
+const { onShutdown } = require('../utils/lifecycle');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -30,19 +31,18 @@ async function main() {
   const code = newShareCode();
   const gate = createShareProxy({ target: backend, code });
   await new Promise((r) => gate.listen(0, '127.0.0.1', r));
+  let tunnel = null;
+  let stopping = false;
+  onShutdown(() => { stopping = true; tunnel?.stop(); process.exit(0); });
   const local = `http://localhost:${gate.address().port}`;
 
   if (process.argv.includes('--local')) {
-    console.log(`只在本機預覽（沒有對外公開）：${local}/?code=${code}\n按 Ctrl+C 結束。`);
+    console.log(`只在本機預覽（沒有對外公開）：${local}/?code=${code}\n按 Ctrl+C 結束（pid ${process.pid}）。`);
     return;
   }
 
   console.log('正在建立 Cloudflare 通道……');
-  const tunnel = await openTunnel(`http://127.0.0.1:${gate.address().port}`);
-  let stopping = false;
-  const stop = () => { stopping = true; tunnel.stop(); process.exit(0); };
-  process.on('SIGINT', stop);
-  process.on('SIGTERM', stop);
+  tunnel = await openTunnel(`http://127.0.0.1:${gate.address().port}`);
   tunnel.closed.then(() => {
     if (stopping) return;
     console.error('\n通道中斷了，網址已失效。請重新執行 npm run share（會換新的網址和存取碼）。');

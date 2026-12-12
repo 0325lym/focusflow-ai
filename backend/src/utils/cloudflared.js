@@ -27,6 +27,7 @@ async function openTunnel(localUrl, { timeoutMs = 40000 } = {}) {
   const named = ['config.yml', 'config.yaml'].map((f) => path.join(os.homedir(), '.cloudflared', f)).find((p) => fs.existsSync(p));
   if (named) console.warn(`⚠ 找到 ${named}：有這個設定檔時臨時通道可能無法使用，失敗的話請先暫時改名。`);
   const cf = spawn(findCloudflared(), ['tunnel', '--no-autoupdate', '--url', localUrl], { stdio: ['ignore', 'pipe', 'pipe'] });
+  process.once('exit', () => cf.kill()); // 不論怎麼結束，都不留下通道
   const recent = [];
   const closed = new Promise((resolve) => { cf.on('exit', (code) => resolve(code)); });
   const url = await new Promise((resolve, reject) => {

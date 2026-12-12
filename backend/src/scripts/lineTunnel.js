@@ -11,6 +11,7 @@ const config = require('../config');
 const lineApi = require('../services/lineApi.service');
 const { createWebhookProxy } = require('../utils/webhookProxy');
 const { openTunnel, assertBackendRunning } = require('../utils/cloudflared');
+const { onShutdown } = require('../utils/lifecycle');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -24,9 +25,7 @@ async function main() {
   console.log(`只轉送 ${lineApi.WEBHOOK_PATH} 的 proxy：${proxyUrl}`);
 
   const { url, stop: stopTunnel } = await openTunnel(proxyUrl);
-  const stop = () => { stopTunnel(); proxy.close(); process.exit(0); };
-  process.on('SIGINT', stop);
-  process.on('SIGTERM', stop);
+  onShutdown(() => { stopTunnel(); proxy.close(); process.exit(0); });
   const webhook = `${url}${lineApi.WEBHOOK_PATH}`;
   console.log(`\nLINE Webhook 網址：${webhook}\n`);
 
