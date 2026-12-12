@@ -30,6 +30,7 @@ function publicUser(u) {
     lineBound: !!u.lineUserId,
     dailyAskLimit: u.dailyAskLimit ?? null,
     mustChangePassword: !!u.mustChangePassword,
+    isGuest: !!u.isGuest,
     createdAt: u.createdAt,
   };
 }
@@ -103,15 +104,17 @@ function clearFailures(email) {
 }
 
 /** FR-02 角色登入：鎖定 → 密碼 → 停用 → 角色相符；只有密碼錯誤累計失敗 */
-function login({ email, password, role, portal }, { allowAdmin = true } = {}) {
+function login({ email, password, role, portal }, { allowAdmin = true, allowDemo = true } = {}) {
   const em = normEmail(email);
   if (!em || !password) throw E.badRequest('CREDENTIALS_REQUIRED', '請輸入 Email 與密碼');
   const wantRole = portal === 'admin' ? 'admin' : role;
   if (!ROLES.includes(wantRole)) throw E.badRequest('ROLE_REQUIRED', '請選擇登入身分');
   if (wantRole === 'admin' && !allowAdmin) throw E.forbidden('ADMIN_LOCAL_ONLY', '管理員功能只能在展示者的電腦上使用');
-  assertNotLocked(em);
   const db = getDb();
   const user = db.users.findOne({ email: em });
+  // 要在計算失敗次數之前擋下，否則現場的人亂試密碼會把展示者要用的示範帳號鎖住
+  if (user?.demo && !allowDemo) throw E.forbidden('DEMO_ACCOUNT_LOCAL_ONLY', '示範帳號由展示者使用，請按「直接體驗示範課程」');
+  assertNotLocked(em);
   const okPw = user && user.passwordHash && bcrypt.compareSync(String(password), user.passwordHash);
   if (!okPw) {
     const r = recordFailure(em);

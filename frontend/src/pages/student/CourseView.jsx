@@ -10,6 +10,7 @@ import { useAuth } from '../../auth';
 import { PageHeader, useAsync, Loading, ErrorBox, ProgressBar, Badge, Tabs, fmtSec, fmtRelative, useToast, Empty } from '../../ui';
 import Player from '../../components/Player';
 import QAPanel from '../../components/QAPanel';
+import AskShortcut from '../../components/AskShortcut';
 import LineQrModal from '../../components/LineQrModal';
 import HeatStrip from '../../components/HeatStrip';
 
@@ -78,6 +79,7 @@ export default function CourseView({ manage = false }) {
   const [watchedPct, setWatchedPct] = useState(0);
   const [heat, setHeat] = useState({ data: null, error: null });
   const [summary, setSummary] = useState({ data: null, error: null });
+  const asideRef = useRef(null);
   const watch = useRef({ prev: null, secs: new Set(), done: false, sending: false });
   const handledParam = useRef('');
 
@@ -259,8 +261,9 @@ export default function CourseView({ manage = false }) {
               )
             )}
           </div>
-          <aside className="course-aside">
-            <QAPanel courseId={courseId} courseVideoIds={courseVideoIds} onJump={jump} onAnswered={refreshHeat} maxLen={meta?.limits?.maxQuestionLength || 50} />
+          <AskShortcut targetRef={asideRef} />
+          <aside className="course-aside" ref={asideRef}>
+            <QAPanel courseId={courseId} courseVideoIds={courseVideoIds} onJump={jump} onAnswered={refreshHeat} suggestions={c.suggestions} maxLen={meta?.limits?.maxQuestionLength || 50} />
           </aside>
         </div>
       )}

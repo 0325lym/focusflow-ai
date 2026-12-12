@@ -6,6 +6,7 @@ import { get, post, qs } from '../api';
 import { fmtSec, fmtRelative, charLen, Spinner, useToast } from '../ui';
 import TracePanel from './TracePanel';
 
+// 課程還沒有熱門題目時才用
 const SUGGESTIONS = ['這堂課的重點是什麼？', '可以舉個例子說明嗎？', '這個名詞是什麼意思？'];
 
 function renderAnswer(text, sources, onCite) {
@@ -42,7 +43,7 @@ function SourceCard({ s, i, playable, onJump }) {
   );
 }
 
-export default function QAPanel({ courseId, courseVideoIds, onJump, onAnswered, maxLen = 50 }) {
+export default function QAPanel({ courseId, courseVideoIds, onJump, onAnswered, suggestions, maxLen = 50 }) {
   const toast = useToast();
   const [convs, setConvs] = useState([]);
   const [activeId, setActiveId] = useState(null);
@@ -171,7 +172,7 @@ export default function QAPanel({ courseId, courseVideoIds, onJump, onAnswered, 
           <div className="qa-welcome">
             <p>看課時有不懂的地方嗎？直接問我吧！</p>
             <div className="chips">
-              {SUGGESTIONS.map((s) => <button key={s} type="button" className="chip" onClick={() => send(s)} disabled={sending || noQuota}>{s}</button>)}
+              {(suggestions?.length ? suggestions : SUGGESTIONS).map((s) => <button key={s} type="button" className="chip" onClick={() => send(s)} disabled={sending || noQuota}>{s}</button>)}
             </div>
             <p className="muted small">追問時可以直接說「那…呢？」，我會參考前面的對話。</p>
           </div>

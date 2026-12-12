@@ -55,6 +55,7 @@ const config = {
     resetCodeTtlMin: num('RESET_CODE_TTL_MIN', 10),
     resetMaxAttempts: 5,
     resetResendSec: num('RESET_RESEND_SEC', 60),
+    guestDailyLimit: num('GUEST_DAILY_LIMIT', 300), // 每天最多建立幾個訪客帳號
   },
 
   qa: {
@@ -132,6 +133,7 @@ const config = {
   features: {
     shortScripts: bool('SHORT_SCRIPT_AUTOMATION_ENABLED', true),
     devTools: bool('DEV_TOOLS_ENABLED', NODE_ENV !== 'production'),
+    guestLogin: bool('GUEST_LOGIN_ENABLED', NODE_ENV !== 'production'), // 免註冊體驗示範課程（現場掃 QR code 用）
     surveyUrl: str('FEEDBACK_SURVEY_URL', ''),
   },
 

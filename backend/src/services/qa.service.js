@@ -100,7 +100,7 @@ function retrieve(course, queryVec, topK = config.qa.topK, queryText = '') {
   const candidates = db.segments.scan((s) => ids.has(s.videoId) && s.embeddingModel === c.model && s.embeddingDims === c.dims);
   const terms = queryText ? keyTerms(queryText) : [];
   const scored = candidates.map((s) => {
-    const cos = cosineSimilarity(queryVec, s.embedding);
+    const cos = queryVec ? cosineSimilarity(queryVec, s.embedding) : 0; // 拿不到問題向量時只靠關鍵詞
     const lexical = terms.length ? termOverlap(terms, s.text) / terms.length : 0;
     return { s, cos, lexical, rank: cos + lexical * LEXICAL_WEIGHT };
   })
@@ -163,14 +163,14 @@ function recordQuestion(doc) {
 /**
  * 檢索＋產生回答（不寫入任何資料）：學生提問與一鍵評測共用，評測結果才代表學生實際拿到的回答。
  */
-async function retrieveAndAnswer({ course, question, retrievalQuery, qVec, turns = [] }) {
+async function retrieveAndAnswer({ course, question, retrievalQuery, qVec, turns = [], allowFallback = false, providerDown = false }) {
   const db = getDb();
   const { scored, scopeVideoCount, candidateCount, terms } = retrieve(course, qVec, config.qa.topK, retrievalQuery);
   let gen;
   if (!candidateCount) {
     gen = { status: 'no_match', answer: config.qa.noAnswerText, used: [], tokens: 0 };
   } else {
-    gen = await answerGen.generateAnswer({ question, retrievalQuery, segments: scored, history: turns });
+    gen = await answerGen.generateAnswer({ question, retrievalQuery, segments: scored, history: turns, allowFallback, providerDown });
   }
   if (gen.status === 'answered' && answerGen.isNoAnswerReply(gen.answer)) gen = { ...gen, status: 'no_match', answer: config.qa.noAnswerText, used: [] };
   const sources = gen.status === 'answered'
@@ -207,7 +207,14 @@ async function ask(user, { courseId, question, history = [], channel = 'web', co
   let qVec = null;
   try {
     retrievalQuery = contextualize(q, turns);
-    qVec = await embedding.embedQuery(retrievalQuery);
+    let providerDown = false;
+    try {
+      qVec = await embedding.embedQuery(retrievalQuery);
+    } catch (err) {
+      if (!answerGen.isProviderError(err)) throw err;
+      console.warn(`[qa] ${err.message}；這題只用關鍵詞檢索`);
+      providerDown = true;
+    }
     const ctr = embedding.contract();
 
     if (!turns.length) {
@@ -228,17 +235,18 @@ async function ask(user, { courseId, question, history = [], channel = 'web', co
       }
     }
 
-    const { gen, scored, sources, tokens, trace, scopeVideoCount, candidateCount } = await retrieveAndAnswer({ course, question: q, retrievalQuery, qVec, turns });
+    const { gen, scored, sources, tokens, trace, scopeVideoCount, candidateCount } = await retrieveAndAnswer({ course, question: q, retrievalQuery, qVec, turns, allowFallback: true, providerDown });
     if (!candidateCount) logEvent('qa_scope_empty', { userId: user._id, courseId, meta: { scopeVideoCount } });
     const rec = recordQuestion({
-      ...base, retrievalQuery, answer: gen.answer, status: gen.status, faqHit: false, sources, trace,
+      ...base, ...(gen.fallback ? { provider: answerGen.TEMPLATE_PROVIDER } : {}),
+      retrievalQuery, answer: gen.answer, status: gen.status, faqHit: false, sources, trace,
       retrieved: scored.map((s) => ({ segmentId: s.segmentId, videoId: s.videoId, score: s.score })),
       embedding: qVec, embeddingModel: ctr.model, embeddingDims: ctr.dims, tokens, latencyMs: Date.now() - started,
     });
-    if (gen.status === 'answered' && !turns.length) {
+    if (gen.status === 'answered' && !turns.length && !gen.fallback && qVec) { // 備援回答較粗略，不留給之後的人
       faqCache.store({ courseId, question: q, answer: gen.answer, sources: sources.map(({ youtubeLink, ...s }) => s), embedding: qVec });
     }
-    logEvent('ask', { userId: user._id, courseId, meta: { channel, status: gen.status, faqHit: false } });
+    logEvent('ask', { userId: user._id, courseId, meta: { channel, status: gen.status, faqHit: false, ...(gen.fallback ? { fallback: true } : {}) } });
     return { questionId: rec._id, status: gen.status, answer: gen.answer, sources, faqHit: false, trace, quota: quotaInfo(user) };
   } catch (err) {
     if (err instanceof AppError && err.status < 500 && err.code !== 'AI_PROVIDER_ERROR') throw err;

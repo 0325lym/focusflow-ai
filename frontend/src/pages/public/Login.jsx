@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { post } from '../../api';
-import { useAuth, HOME_OF } from '../../auth';
+import { useAuth } from '../../auth';
 import { Field, Modal, useDocumentTitle, useToast } from '../../ui';
+import GuestButton from '../../components/GuestButton';
 
 const DEMO = {
   student: { email: 'student@focusflow.local', password: 'Student1234' },
@@ -106,8 +107,6 @@ export default function Login() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
-  const navigate = useNavigate();
-  const loc = useLocation();
   useDocumentTitle('登入');
 
   const submit = async (e) => {
@@ -115,9 +114,7 @@ export default function Login() {
     setError('');
     setBusy(true);
     try {
-      const u = await login({ email, password, role });
-      const from = loc.state?.from;
-      navigate(from && from.startsWith(`/${u.role}`) ? from : HOME_OF[u.role], { replace: true });
+      await login({ email, password, role }); // 成功後由 App.jsx 的 PublicOnly 轉到要去的頁面
     } catch (err) {
       setError(err.message);
     } finally {
@@ -150,6 +147,7 @@ export default function Login() {
           </div>
           <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? '登入中…' : `以${role === 'student' ? '學生' : '教師'}身分登入`}</button>
         </form>
+        {role === 'student' && meta?.features?.guestLogin && <GuestButton className="btn btn-block">不想註冊？直接體驗示範課程</GuestButton>}
         {meta?.features?.demoAccounts && (
           <div className="demo-box">
             <div className="small strong">示範帳號</div>

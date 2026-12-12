@@ -67,7 +67,7 @@ function UserMenu() {
         <div className="dropdown" role="menu">
           <div className="dropdown-head">
             <div className="strong">{user.name}</div>
-            <div className="muted small">{user.email}</div>
+            <div className="muted small">{user.isGuest ? '免註冊體驗中' : user.email}</div>
           </div>
           <button type="button" role="menuitem" className="dropdown-item" onClick={() => { setOpen(false); navigate(`${base}/profile`); }}>👤 個人資料</button>
           <button type="button" role="menuitem" className="dropdown-item" onClick={() => { setOpen(false); logout(); navigate(user.role === 'admin' ? '/admin' : '/login'); }}>🚪 登出</button>

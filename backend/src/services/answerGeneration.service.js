@@ -18,7 +18,7 @@ function isNoAnswerReply(text) {
 }
 
 function providerName() {
-  return config.ai.useGeminiAnswer ? `gemini:${config.ai.geminiAnswerModel}` : 'template:focusflow-extractive-v1';
+  return config.ai.useGeminiAnswer ? `gemini:${config.ai.geminiAnswerModel}` : TEMPLATE_PROVIDER;
 }
 
 function segLabel(seg) {
@@ -80,7 +80,9 @@ function rankSentences(terms, text) {
     .sort((a, b) => (b.o - a.o) || (a.idx - b.idx));
 }
 
-function generateWithTemplate({ question, retrievalQuery, segments }) {
+const TEMPLATE_PROVIDER = 'template:focusflow-extractive-v1';
+
+function generateWithTemplate({ question, retrievalQuery, segments, fallback = false }) {
   const terms = keyTerms(retrievalQuery || question);
   if (!terms.length) return { status: 'no_match', answer: NO_ANSWER, used: [], tokens: 0 };
   const scored = segments.map((s, i) => ({ i, s, overlap: termOverlap(terms, s.text), score: s.score || 0 }))
@@ -110,7 +112,7 @@ function generateWithTemplate({ question, retrievalQuery, segments }) {
   const covered = terms.filter((t) => picked.some((x) => x.s.text.toLowerCase().includes(t)));
   const partial = covered.length < terms.length && terms.length > 2;
   const answer = [
-    '根據課程影片中的講解，整理相關重點如下：',
+    fallback ? 'AI 服務目前忙碌，先直接摘錄課程影片中的相關內容：' : '根據課程影片中的講解，整理相關重點如下：',
     '',
     ...lines,
     '',
@@ -119,13 +121,28 @@ function generateWithTemplate({ question, retrievalQuery, segments }) {
   return { status: 'answered', answer, used: picked.map((x) => x.i), tokens: 0 };
 }
 
+/** AI 服務本身的問題（額度、忙碌、逾時、連不上），不是使用者輸入的問題 */
+const isProviderError = (err) => err?.code === 'AI_QUOTA_EXCEEDED' || err?.code === 'AI_PROVIDER_ERROR';
+
 /**
- * @returns {Promise<{status:'answered'|'no_match', answer:string, used:number[], tokens:number}>}
+ * allowFallback：AI 服務失敗時改用本機模板回答（學生提問用；評測不用，否則分數不可信）。
+ * providerDown：前一步已經確定連不上，不必再等一次逾時。
+ * @returns {Promise<{status:'answered'|'no_match', answer:string, used:number[], tokens:number, fallback?:boolean}>}
  */
-async function generateAnswer({ question, retrievalQuery, segments, history }) {
+async function generateAnswer({ question, retrievalQuery, segments, history, allowFallback = false, providerDown = false }) {
   if (!segments.length) return { status: 'no_match', answer: NO_ANSWER, used: [], tokens: 0 };
-  if (config.ai.useGeminiAnswer) return generateWithGemini({ question, segments, history });
+  if (config.ai.useGeminiAnswer) {
+    const template = () => ({ ...generateWithTemplate({ question, retrievalQuery, segments, fallback: true }), fallback: true });
+    if (allowFallback && providerDown) return template();
+    try {
+      return await generateWithGemini({ question, segments, history });
+    } catch (err) {
+      if (!allowFallback || !isProviderError(err)) throw err;
+      console.warn(`[qa] ${err.message}；這題改用課程片段摘錄`);
+      return template();
+    }
+  }
   return generateWithTemplate({ question, retrievalQuery, segments, history });
 }
 
-module.exports = { generateAnswer, isNoAnswerReply, providerName, stripMarkdown, DEFINITION_RE, INTRO_RE, NO_ANSWER };
+module.exports = { generateAnswer, isProviderError, TEMPLATE_PROVIDER, isNoAnswerReply, providerName, stripMarkdown, DEFINITION_RE, INTRO_RE, NO_ANSWER };

@@ -94,6 +94,7 @@ function get(user, courseId) {
   const course = access.assertCanReadCourse(user, courseId);
   const out = summarize(course, user);
   const vids = access.courseVideos(course, { onlyCompleted: user.role === 'student' });
+  out.suggestions = faqCache.popular(courseId);
   if (user.role === 'student') {
     const en = access.activeEnrollment(user._id, courseId);
     out.progress = progressOf(en, course);

@@ -68,4 +68,23 @@ function list(courseId) {
     .map(({ embedding, ...rest }) => rest);
 }
 
-module.exports = { lookup, store, invalidateCourse, invalidateCourses, list };
+/** 課程頁的建議問題：已有快取、而且至少兩位同學問過（只有一個人問過的題目可能含個人內容，不顯示給別人看） */
+function popular(courseId, limit = 3) {
+  const db = getDb();
+  const asked = new Map();
+  for (const q of db.questions.scan({ courseId })) {
+    if (q.askerRole !== 'student' || q.status !== 'answered') continue;
+    const s = asked.get(q.normalizedQuestion) || { count: 0, users: new Set() };
+    s.count += 1;
+    s.users.add(q.userId);
+    asked.set(q.normalizedQuestion, s);
+  }
+  return db.faqs.find({ courseId })
+    .map((f) => ({ question: f.question, ...asked.get(f.normalizedQuestion) }))
+    .filter((f) => f.users?.size >= 2)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit)
+    .map((f) => f.question);
+}
+
+module.exports = { lookup, store, invalidateCourse, invalidateCourses, list, popular };
