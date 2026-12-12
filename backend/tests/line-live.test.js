@@ -9,7 +9,7 @@ const { startServer, DEMO } = require('./helpers');
 let s;
 let fake;
 let calls = [];
-const config = require('../src/config');
+let config; // startServer() 之後才能載入，否則會用到真的資料庫與 .env
 const saved = {};
 
 /** 假的 LINE Messaging API：記錄收到的呼叫，回傳官方文件格式的結果 */
@@ -38,6 +38,7 @@ function startFakeLine() {
 
 test.before(async () => {
   s = await startServer();
+  config = require('../src/config');
   fake = await startFakeLine();
   Object.assign(saved, { apiBase: config.line.apiBase, accessToken: config.line.accessToken, channelSecret: config.line.channelSecret });
 });

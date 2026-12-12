@@ -88,17 +88,18 @@ function YoutubePlayer({ youtubeId, seekTo, onTime, onDuration, onEnded }) {
   return <div className="player-frame" ref={hostRef} />;
 }
 
-function FilePlayer({ url, seekTo, onTime, onDuration, onEnded, onFail }) {
+function FilePlayer({ url, poster, seekTo, onTime, onDuration, onEnded, onFail }) {
   const ref = useRef(null);
   useEffect(() => {
     const v = ref.current;
     if (!v || !seekTo) return;
-    const go = () => { v.currentTime = seekTo.t || 0; if (seekTo.n > 0) v.play().catch(() => {}); };
+    // 從頭開始且還沒要播放時不跳轉：一跳轉瀏覽器就會收掉封面圖
+    const go = () => { if (seekTo.t || seekTo.n > 0) v.currentTime = seekTo.t || 0; if (seekTo.n > 0) v.play().catch(() => {}); };
     if (v.readyState >= 1) go(); else v.addEventListener('loadedmetadata', go, { once: true });
   }, [seekTo]);
   return (
     <div className="player-frame">
-      <video ref={ref} src={url} controls preload="metadata" playsInline
+      <video ref={ref} src={url} poster={poster} controls preload="metadata" playsInline
         onLoadedMetadata={(e) => { const d = e.currentTarget.duration; if (Number.isFinite(d) && d > 0) onDuration?.(d); }}
         onTimeUpdate={(e) => onTime?.(e.currentTarget.currentTime)}
         onEnded={() => onEnded?.()}
@@ -175,7 +176,7 @@ export default function Player({ video, segments, seekTo, onTime, onDuration, on
     return <YoutubePlayer key={video._id} youtubeId={pb.youtubeId} seekTo={seekTo} onTime={onTime} onDuration={onDuration} onEnded={onEnded} />;
   }
   if (pb.kind === 'file' && !fileFailed) {
-    return <FilePlayer key={video._id} url={withBase(pb.url)} seekTo={seekTo} onTime={onTime} onDuration={onDuration} onEnded={onEnded} onFail={() => setFileFailed(true)} />;
+    return <FilePlayer key={video._id} url={withBase(pb.url)} poster={pb.poster ? withBase(pb.poster) : undefined} seekTo={seekTo} onTime={onTime} onDuration={onDuration} onEnded={onEnded} onFail={() => setFileFailed(true)} />;
   }
   return (
     <TranscriptPlayer key={video._id} segments={segments || []} durationSec={video.durationSec} seekTo={seekTo} onTime={onTime} onEnded={onEnded}

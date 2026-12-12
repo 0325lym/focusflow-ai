@@ -1,7 +1,7 @@
 'use strict';
 /**
  * 評測計分（不靠 AI、可重現）：
- *   Top-3 檢索命中：預期片段有沒有排進檢索前 3 名
+ *   Top-1／Top-3 檢索命中：預期片段有沒有排第 1 名／排進前 3 名（每門課只有 10～12 個片段，Top-1 比較有鑑別力）
  *   引用：回答引用的片段是不是預期的位置（跨片段題看涵蓋了幾個預期位置）
  *   拒答：負向題應拒答；有答案的題目被拒答算誤拒
  * 引用分數與拒答分數換算成 1～5 分，和 AI 評審的四項一起平均成加權分數（六項等權重）。
@@ -21,14 +21,15 @@ function matches(expect, seg) {
 function scoreItem(item, { status, ranked = [], cited = [] }) {
   const answered = status === 'answered';
   if (item.type === 'negative') {
-    return { hit3: null, coverage: null, correctRefusal: !answered, falseRefusal: false, citeScore: answered ? 1 : 5, refusalScore: answered ? 1 : 5 };
+    return { hit1: null, hit3: null, coverage: null, correctRefusal: !answered, falseRefusal: false, citeScore: answered ? 1 : 5, refusalScore: answered ? 1 : 5 };
   }
   const top3 = ranked.slice(0, 3);
   const hit3 = item.expect.some((e) => top3.some((s) => matches(e, s)));
+  const hit1 = item.expect.some((e) => matches(e, ranked[0]));
   const coverage = item.expect.filter((e) => cited.some((s) => matches(e, s))).length / item.expect.length;
   let citeScore = 1;
   if (answered && cited.length) citeScore = coverage === 1 ? 5 : 3;
-  return { hit3, coverage, correctRefusal: null, falseRefusal: !answered, citeScore, refusalScore: answered ? 5 : 1 };
+  return { hit1, hit3, coverage, correctRefusal: null, falseRefusal: !answered, citeScore, refusalScore: answered ? 5 : 1 };
 }
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
@@ -57,7 +58,7 @@ function summarize(items) {
     byType[type] = type === 'negative'
       ? { n: xs.length, correctRefusalRate: rate(xs.map((it) => it.correctRefusal)) }
       : {
-        n: xs.length, hit3Rate: rate(xs.map((it) => it.hit3)), citeAccuracy: rate(ans.map((it) => it.coverage > 0)),
+        n: xs.length, hit1Rate: rate(xs.map((it) => it.hit1)), hit3Rate: rate(xs.map((it) => it.hit3)), citeAccuracy: rate(ans.map((it) => it.coverage > 0)),
         falseRefusalRate: rate(xs.map((it) => it.falseRefusal)), coverage: xs.length ? r3(mean(xs.map((it) => it.coverage))) : null,
       };
   }
@@ -73,6 +74,7 @@ function summarize(items) {
   return {
     total: items.length,
     failed: items.length - done.length,
+    hit1Rate: rate(pos.map((it) => it.hit1)) ?? 0,
     hit3Rate: rate(pos.map((it) => it.hit3)) ?? 0,
     citeAccuracy: rate(answeredPos.map((it) => it.coverage > 0)) ?? 0,
     correctRefusalRate: rate(neg.map((it) => it.correctRefusal)) ?? 0,

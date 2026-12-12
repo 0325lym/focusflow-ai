@@ -2,6 +2,8 @@
 /** 示範課程的動畫影片：示範資料要用影片旁白的真實時間軸，播放器拿到可播放的影片網址 */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { startServer } = require('./helpers');
 
 let s;
@@ -26,6 +28,7 @@ test('demoMediaFor：旁白文字沒變才使用影片的時間軸', () => {
 });
 
 test('示範影片：每支示範影片都有動畫影片，片段時間與旁白一致，播放器拿到影片網址', () => {
+  const config = require('../src/config');
   const manifest = require('../src/scripts/demoMedia.json');
   const { playbackOf } = require('../src/services/video.service');
   const db = s.getDb();
@@ -40,7 +43,9 @@ test('示範影片：每支示範影片都有動畫影片，片段時間與旁�
     assert.equal(segs[0].startSec, entry.cues[0].start, `${v.title} 第一段的開始時間應等於旁白第一句`);
     assert.equal(segs[segs.length - 1].endSec, entry.cues[entry.cues.length - 1].end);
     assert.equal(v.durationSec, Math.ceil(entry.durationSec));
-    assert.deepEqual(playbackOf(v), { kind: 'file', url: `/demo-media/${file}` });
+    const poster = file.replace(/\.mp4$/, '.jpg');
+    assert.deepEqual(playbackOf(v), { kind: 'file', url: `/demo-media/${file}`, poster: `/demo-media/${poster}` });
+    assert.ok(fs.existsSync(path.join(config.demoMediaDir, poster)), `${v.title} 沒有封面圖`);
   }
 });
 

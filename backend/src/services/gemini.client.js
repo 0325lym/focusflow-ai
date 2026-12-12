@@ -18,9 +18,23 @@ async function call(path, body) {
       return await callOnce(path, body);
     } catch (err) {
       if (!RETRY_STATUS.has(err.httpStatus) || attempt >= RETRY_DELAYS_MS.length) throw err;
+      // 額度要等更久才恢復時，短時間重試只會再失敗並多耗次數
+      if (err.dailyQuota || err.retryAfterMs > RETRY_DELAYS_MS[attempt]) throw err;
       await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[attempt]));
     }
   }
+}
+
+/** 429 的細節：要等多久、是不是每日額度；並換成使用者看得懂的訊息 */
+function quotaError(json) {
+  const details = json?.error?.details || [];
+  const retryDelay = details.map((d) => d.retryDelay).find(Boolean) || String(json?.error?.message || '').match(/retry in ([\d.]+s)/i)?.[1];
+  const retryAfterMs = retryDelay ? Math.round(parseFloat(retryDelay) * 1000) || null : null;
+  const dailyQuota = details.some((d) => (d.violations || []).some((v) => /PerDay/i.test(v.quotaId || '')));
+  let message = 'AI 服務的每分鐘次數已達上限，請稍後再試';
+  if (dailyQuota) message = 'AI 服務今日的免費額度已用完，請明天再試或改用付費額度';
+  else if (retryAfterMs) message = `AI 服務的每分鐘次數已達上限，請約 ${Math.ceil(retryAfterMs / 1000)} 秒後再試`;
+  return Object.assign(new AppError(502, 'AI_QUOTA_EXCEEDED', message), { httpStatus: 429, retryAfterMs, dailyQuota });
 }
 
 async function callOnce(path, body) {
@@ -34,6 +48,7 @@ async function callOnce(path, body) {
       signal: ctrl.signal,
     });
     const json = await res.json().catch(() => ({}));
+    if (res.status === 429) throw quotaError(json);
     if (!res.ok) {
       const msg = json?.error?.message || `HTTP ${res.status}`;
       const e = new AppError(502, 'AI_PROVIDER_ERROR', `AI 服務呼叫失敗：${msg.slice(0, 200)}`);

@@ -78,11 +78,11 @@ if (fs.existsSync(mediaSrc)) {
   const mediaOut = path.join(outDir, 'demo-media');
   fs.mkdirSync(mediaOut, { recursive: true });
   let bytes = 0;
-  const files = fs.readdirSync(mediaSrc).filter((f) => f.endsWith('.mp4'));
+  const files = fs.readdirSync(mediaSrc).filter((f) => /\.(mp4|jpg)$/.test(f));
   for (const f of files) {
     fs.copyFileSync(path.join(mediaSrc, f), path.join(mediaOut, f));
     bytes += fs.statSync(path.join(mediaOut, f)).size;
   }
-  console.log(`[pages] 示範影片 ${files.length} 支（${(bytes / 1048576).toFixed(1)} MB）`);
+  console.log(`[pages] 示範影片 ${files.filter((f) => f.endsWith('.mp4')).length} 支與封面圖（${(bytes / 1048576).toFixed(1)} MB）`);
 }
 console.log(`[pages] 完成：${path.relative(root, outDir)}`);

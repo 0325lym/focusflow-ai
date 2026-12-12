@@ -11,6 +11,7 @@
  *   node tools/demo-media/generate.js                 全部影片
  *   node tools/demo-media/generate.js ai-2 cv-1       只做指定影片
  *   node tools/demo-media/generate.js --preview ai-2  只輸出幾張預覽圖，不編碼
+ *   node tools/demo-media/generate.js --posters       只重做封面圖（播放前顯示），不編碼
  *   選項：--fps=20、--kbps=400、--voice=Yating、--redo-storyboard
  *   需要：Windows（旁白語音）、Edge 或 Chrome
  */
@@ -38,6 +39,7 @@ const KBPS = Number(opt('kbps', 400));
 const KEY_EVERY = 5; // 秒
 const VOICE = opt('voice', 'Yating');
 const PREVIEW = args.includes('--preview');
+const POSTERS = args.includes('--posters');
 const REDO_STORY = args.includes('--redo-storyboard');
 const only = args.filter((a) => !a.startsWith('--'));
 
@@ -115,6 +117,10 @@ async function renderVideo(browser, key, data, wav) {
     return null;
   }
   fs.mkdirSync(OUT_DIR, { recursive: true });
+  // 封面圖：片頭標題完全出現時的畫面（播放前播放器顯示這張，不會是一片空白）
+  await browser.evaluate(`render(${(INTRO * 0.75).toFixed(2)}); true`);
+  fs.writeFileSync(path.join(OUT_DIR, `${key}.jpg`), await browser.shot({ format: 'jpeg', quality: 82 }));
+  if (POSTERS) { console.log(`[${key}] 封面圖完成`); return null; }
   const out = path.join(OUT_DIR, `${key}.mp4`);
   const wavInfo = readWav(wav);
   const encInfo = await browser.evaluate(`FFENC.init({ width: 1280, height: 720, fps: ${FPS}, quantizer: ${QUANTIZER}, bitrate: ${KBPS * 1000}, audioRate: ${wavInfo.sampleRate}, channels: ${wavInfo.channels}, audioBitrate: 24000 })`);
@@ -180,7 +186,7 @@ async function main() {
   const browser = await launch();
   try {
     await browser.open(path.join(__dirname, 'renderer.html'));
-    if (!PREVIEW) await browser.evaluate(fs.readFileSync(path.join(__dirname, 'encode-page.js'), 'utf8'));
+    if (!PREVIEW && !POSTERS) await browser.evaluate(fs.readFileSync(path.join(__dirname, 'encode-page.js'), 'utf8'));
     for (const { key, course, video } of jobs) {
       const sentences = video.sentences;
       const { cues, durationSec, wav } = tts(key, sentences);

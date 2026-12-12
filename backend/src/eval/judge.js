@@ -24,9 +24,30 @@ function prompt({ question, answer, type, reference }) {
   return { system, prompt: `【課程完整逐字稿】\n${reference}\n\n【問題】${question}\n\n【系統回答】${answer}` };
 }
 
+/** 取出第一個完整的 JSON 物件：模型偶爾會在後面多輸出第二個物件或說明文字 */
+function firstObject(text) {
+  const s = String(text || '');
+  const start = s.indexOf('{');
+  if (start < 0) throw new Error('AI 評審沒有回傳 JSON');
+  let depth = 0;
+  let inString = false;
+  for (let i = start; i < s.length; i += 1) {
+    const ch = s[i];
+    if (inString) {
+      if (ch === '\\') i += 1;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (!depth) return s.slice(start, i + 1);
+    }
+  }
+  throw new Error('AI 評審回傳的 JSON 不完整');
+}
+
 function parse(text) {
-  const body = String(text || '').replace(/```(?:json)?/gi, '');
-  const j = JSON.parse(body.slice(body.indexOf('{'), body.lastIndexOf('}') + 1));
+  const j = JSON.parse(firstObject(text));
   const out = {};
   for (const d of DIMS) {
     const v = Math.round(Number(j[d]));
@@ -40,8 +61,9 @@ function parse(text) {
 
 async function judgeAnswer({ question, answer, type, reference }) {
   const { system, prompt: p } = prompt({ question, answer, type, reference });
-  const { text } = await gemini.generate({ system, prompt: p, json: true, temperature: 0 });
-  return parse(text);
+  const once = async () => gemini.generate({ system, prompt: p, json: true, temperature: 0 });
+  const first = await once();
+  try { return parse(first.text); } catch { return parse((await once()).text); }
 }
 
 module.exports = { judgeAnswer, parse, DIMS };

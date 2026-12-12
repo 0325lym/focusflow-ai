@@ -9,7 +9,10 @@ const DIM_LABEL = [
   ['citation', '引用與時間戳'], ['clarity', '清晰度'], ['refusal', '拒答恰當性'],
 ];
 const pct = (x) => (x === null || x === undefined ? '—' : `${Math.round(x * 100)}%`);
-const ms = (x) => (x ? `${(x / 1000).toFixed(x < 10000 ? 2 : 1)} 秒` : '—');
+const ms = (x) => {
+  if (x === null || x === undefined) return '—';
+  return x < 100 ? `${x < 1 ? '<1' : Math.round(x)} 毫秒` : `${(x / 1000).toFixed(x < 10000 ? 2 : 1)} 秒`;
+};
 
 function providerText(s) {
   if (!s) return '';
@@ -104,15 +107,17 @@ function RunView({ run }) {
         {run.status === 'running' && (
           <div className="eval-progress">
             <ProgressBar value={((run.progress?.done || 0) / (run.progress?.total || 1)) * 100} label="評測進度" />
-            <span className="muted small">{run.progress?.done || 0} / {run.progress?.total || 0} 題</span>
+            <span className="muted small">{run.progress?.done || 0} / {run.progress?.total || 0} 題{run.progress?.waitingUntil && new Date(run.progress.waitingUntil) > new Date() ? `・Gemini 每分鐘次數已達上限，${Math.ceil((new Date(run.progress.waitingUntil) - new Date()) / 1000)} 秒後自動繼續` : ''}</span>
           </div>
         )}
-        {run.status === 'failed' && <p className="error-text">{run.error}</p>}
+        {run.status === 'failed' && <p className="error-text">{run.error}{s ? `（只完成 ${items.length} 題，以下數字只計算這些題目）` : ''}</p>}
+        {s?.failed > 0 && <p className="error-text">有 {s.failed} 題執行失敗，沒有列入以下數字，建議重新評測。</p>}
       </div>
 
       {s && (
         <>
           <div className="stat-grid">
+            <StatCard label="Top-1 檢索命中率" value={pct(s.hit1Rate)} hint="預期片段就排第 1 名（比 Top-3 嚴格）" icon="🥇" />
             <StatCard label="Top-3 檢索命中率" value={pct(s.hit3Rate)} hint="有答案的題目，預期片段排進前 3 名" icon="🎯" />
             <StatCard label="引用正確率" value={pct(s.citeAccuracy)} hint="回答引用到預期的影片片段" icon="📎" tone="green" />
             <StatCard label="負向題正確拒答" value={pct(s.correctRefusalRate)} hint="教材沒講的題目不硬答" icon="🛑" tone="amber" />
@@ -140,14 +145,14 @@ function RunView({ run }) {
             <div className="card-head"><h2>依題型</h2></div>
             <div className="table-wrap">
               <table className="table">
-                <thead><tr><th>題型</th><th>題數</th><th>Top-3 命中</th><th>引用正確</th><th>誤拒</th><th>正確拒答</th></tr></thead>
+                <thead><tr><th>題型</th><th>題數</th><th>Top-1 命中</th><th>Top-3 命中</th><th>引用正確</th><th>誤拒</th><th>正確拒答</th></tr></thead>
                 <tbody>
                   {['fact', 'cross', 'negative'].map((t) => {
                     const b = s.byType?.[t] || {};
                     return (
                       <tr key={t}>
                         <td><Badge tone={TYPE_TONE[t]}>{TYPE_LABEL[t]}</Badge></td><td>{b.n ?? 0}</td>
-                        <td>{t === 'negative' ? '—' : pct(b.hit3Rate)}</td><td>{t === 'negative' ? '—' : pct(b.citeAccuracy)}</td>
+                        <td>{t === 'negative' ? '—' : pct(b.hit1Rate)}</td><td>{t === 'negative' ? '—' : pct(b.hit3Rate)}</td><td>{t === 'negative' ? '—' : pct(b.citeAccuracy)}</td>
                         <td>{t === 'negative' ? '—' : pct(b.falseRefusalRate)}</td><td>{t === 'negative' ? pct(b.correctRefusalRate) : '—'}</td>
                       </tr>
                     );

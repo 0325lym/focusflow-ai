@@ -36,7 +36,7 @@ export default function Landing() {
             <div className="bubble user">什麼是過度擬合？</div>
             <div className="bubble bot">
               過度擬合是模型把訓練資料「背起來」，遇到新資料就表現很差。避免方法包括增加資料量、使用驗證集與正規化。[1]
-              <div className="demo-src">▶ 第二講：機器學習的三種類型　01:22–02:09</div>
+              <div className="demo-src">▶ 第二講：機器學習的三種類型　00:42–01:24</div>
             </div>
           </div>
         </div>

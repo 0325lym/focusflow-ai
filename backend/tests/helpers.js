@@ -46,6 +46,10 @@ function fakeMp4(fill = 0) {
 }
 
 async function startServer({ seed = true, env = {} } = {}) {
+  // config 在載入時就決定資料庫位置與金鑰：太早載入會用到真的 backend/data 和 .env
+  if (require.cache[require.resolve('../src/config')]) {
+    throw new Error('請在 startServer() 之後才 require src/ 底下的模組，否則測試會寫進真的資料庫');
+  }
   const dir = setupEnv(env);
   const { getDb } = require('../src/db');
   const { createApp } = require('../src/app');

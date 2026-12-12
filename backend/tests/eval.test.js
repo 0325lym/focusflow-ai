@@ -35,6 +35,8 @@ test('計分：事實題、跨片段題、負向題的判定', () => {
   const fact = { id: 'f', type: 'fact', expect: [{ video: 'ai-2', any: ['過度擬合'] }] };
   const good = scoreItem(fact, { status: 'answered', ranked: [seg('ai-1', 'x'), seg('ai-2', '最怕過度擬合')], cited: [seg('ai-2', '最怕過度擬合')] });
   assert.equal(good.hit3, true);
+  assert.equal(good.hit1, false, '預期片段排第 2 名：算 Top-3、不算 Top-1');
+  assert.equal(scoreItem(fact, { status: 'answered', ranked: [seg('ai-2', '最怕過度擬合'), seg('ai-1', 'x')], cited: [] }).hit1, true);
   assert.equal(good.citeScore, 5);
   assert.equal(good.refusalScore, 5);
   assert.equal(good.falseRefusal, false);
@@ -85,6 +87,8 @@ test('一鍵評測：管理員執行 50 題，產生摘要與逐題結果，且�
   assert.equal(run.settings.faq, false, '評測一律不走 FAQ 快取');
   assert.match(run.settings.answerProvider, /^template/);
   assert.equal(run.settings.judge, false, '沒有 Gemini 時不做 AI 評分');
+  assert.ok(run.summary.hit1Rate > 0 && run.summary.hit1Rate <= run.summary.hit3Rate, 'Top-1 命中率不會高於 Top-3');
+  assert.ok(run.summary.byType.fact.hit1Rate > 0);
   assert.ok(run.summary.hit3Rate >= 0.8, `Top-3 檢索命中率只有 ${run.summary.hit3Rate}`);
   assert.ok(run.summary.citeAccuracy >= 0.7, `引用正確率只有 ${run.summary.citeAccuracy}`);
   for (const k of ['correctRefusalRate', 'falseRefusalRate', 'crossCoverage', 'avgLatencyMs', 'p95LatencyMs']) {
@@ -98,4 +102,27 @@ test('一鍵評測：管理員執行 50 題，產生摘要與逐題結果，且�
   assert.ok(list.data.runs.some((r) => r._id === id && !r.items), '清單只回傳摘要');
 
   assert.deepEqual({ q: db.questions.count(), u: db.usageLogs.count(), f: db.faqs.count() }, before);
+});
+
+test('AI 評審：模型在 JSON 後面多輸出內容時取第一個物件；格式壞掉時重試一次', async () => {
+  const { parse, judgeAnswer } = require('../src/eval/judge');
+  const gemini = require('../src/services/gemini.client');
+  const good = '{"correctness":5,"faithfulness":4,"completeness":3,"clarity":5,"fatal":false,"reason":"說明含 } 符號與 \\"引號\\""}';
+  assert.equal(parse(`${good}\n{"correctness":1}`).faithfulness, 4);
+  assert.equal(parse(`\`\`\`json\n${good}\n\`\`\`\n以上是評分。}`).completeness, 3);
+  assert.throws(() => parse('無法評分'));
+  assert.throws(() => parse('{"correctness":9,"faithfulness":4,"completeness":3,"clarity":5}'), /correctness/);
+
+  const original = gemini.generate;
+  const replies = ['{"correctness":5,', good];
+  let n = 0;
+  gemini.generate = async () => ({ text: replies[n++] });
+  try {
+    const r = await judgeAnswer({ question: 'q', answer: 'a', type: 'fact', reference: 'r' });
+    assert.equal(r.correctness, 5);
+    assert.equal(n, 2);
+    n = 0; replies[1] = '還是壞的';
+    await assert.rejects(judgeAnswer({ question: 'q', answer: 'a', type: 'fact', reference: 'r' }));
+    assert.equal(n, 2, '最多重試一次');
+  } finally { gemini.generate = original; }
 });

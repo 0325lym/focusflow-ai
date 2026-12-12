@@ -75,13 +75,35 @@ function startRun(user, { judge = true } = {}) {
   return present(run, { withItems: false });
 }
 
+const QUOTA_MAX_WAITS = 5;
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Gemini 免費額度有每分鐘上限，50 題連續執行一定會碰到：照 Gemini 給的時間等待後再試同一題。
+ * 每日額度用完，或等了很多次仍然不行時，丟出 stopRun 讓整次評測停止（不要把後面的題目都記成失敗）。
+ */
+async function withQuotaWait(fn, { sleep = sleepMs, onWait = () => {} } = {}) {
+  for (let waits = 0; ; waits += 1) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err.httpStatus !== 429) throw err;
+      if (err.dailyQuota || waits >= QUOTA_MAX_WAITS) throw Object.assign(new Error(err.message), { stopRun: true });
+      const ms = (err.retryAfterMs || 20000) + 1000;
+      onWait(ms);
+      await sleep(ms);
+    }
+  }
+}
+
 async function runItem(item, ctx) {
   const course = ctx.courses[item.course];
   const base = { id: item.id, type: item.type, course: item.course, q: item.q, expect: item.expect };
   let r;
   try {
-    r = await qa.answerOnce(course, item.q);
+    r = await withQuotaWait(() => qa.answerOnce(course, item.q), { onWait: ctx.onWait });
   } catch (err) {
+    if (err.stopRun) throw err;
     return { ...base, status: 'failed', error: String(err.message || err).slice(0, 300), latencyMs: 0, judge: null };
   }
   const toSeg = (s) => ({ videoKey: ctx.keyOfVideo.get(s.videoId) || null, text: s.text });
@@ -91,8 +113,9 @@ async function runItem(item, ctx) {
   if (ctx.useJudge) {
     try {
       ctx.refs[item.course] = ctx.refs[item.course] || courseReference(course);
-      judge = await judgeAnswer({ question: item.q, answer: r.answer, type: item.type, reference: ctx.refs[item.course] });
+      judge = await withQuotaWait(() => judgeAnswer({ question: item.q, answer: r.answer, type: item.type, reference: ctx.refs[item.course] }), { onWait: ctx.onWait });
     } catch (err) {
+      if (err.stopRun) throw err;
       judgeError = String(err.message || err).slice(0, 200);
     }
   }
@@ -109,7 +132,8 @@ async function step(runId, index) {
   if (!run || run.status !== 'running') return;
   try {
     const { courses, keyOfVideo } = demoCatalog();
-    const ctx = { courses, keyOfVideo, useJudge: run.settings.judge, refs: {} };
+    const onWait = (ms) => db.evalRuns.update(runId, { progress: { done: run.items.length, total: bank.length, waitingUntil: new Date(Date.now() + ms).toISOString() } });
+    const ctx = { courses, keyOfVideo, useJudge: run.settings.judge, refs: {}, onWait };
     const item = await runItem(bank[index], ctx);
     const items = [...run.items, item];
     const done = index + 1 >= bank.length;
@@ -120,7 +144,10 @@ async function step(runId, index) {
     });
     if (!done) setTimeout(() => step(runId, index + 1), 0);
   } catch (err) {
-    db.evalRuns.update(runId, { status: 'failed', finishedAt: new Date().toISOString(), error: String(err.message || err).slice(0, 300) });
+    db.evalRuns.update(runId, {
+      status: 'failed', finishedAt: new Date().toISOString(), error: String(err.message || err).slice(0, 300),
+      summary: run.items.length ? summarize(run.items) : null,
+    });
   }
 }
 
@@ -145,4 +172,4 @@ function recoverInterrupted() {
   }
 }
 
-module.exports = { startRun, listRuns, getRun, recoverInterrupted, demoCatalog };
+module.exports = { startRun, listRuns, getRun, recoverInterrupted, demoCatalog, withQuotaWait };

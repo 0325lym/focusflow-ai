@@ -36,12 +36,15 @@ function newProcessing() {
   return { status: 'queued', stage: 'queued', attempts: 0, queuedAt: new Date().toISOString(), startedAt: null, completedAt: null, failedAt: null, error: null };
 }
 
-/** 播放資訊：真 YouTube → iframe；本機檔 → /uploads；示範影片 → 逐字稿播放器 */
+/** 播放資訊：真 YouTube → iframe；本機檔 → /uploads；示範影片 → /demo-media 動畫（沒有影片檔時用逐字稿播放器） */
 function playbackOf(v) {
   const ytId = v.source?.youtubeVideoId
     || (v.youtubeUpload?.status === 'uploaded' && !v.youtubeUpload?.simulated ? v.youtubeUpload.youtubeVideoId : null);
   if (ytId) return { kind: 'youtube', youtubeId: ytId, url: `https://www.youtube.com/watch?v=${ytId}` };
-  if (v.source?.type === 'demo' && v.source.mediaFile) return { kind: 'file', url: `/demo-media/${encodeURIComponent(v.source.mediaFile)}` };
+  if (v.source?.type === 'demo' && v.source.mediaFile) {
+    const url = `/demo-media/${encodeURIComponent(v.source.mediaFile)}`;
+    return { kind: 'file', url, poster: url.replace(/\.mp4$/, '.jpg') };
+  }
   if (v.source?.filePath) return { kind: 'file', url: `/uploads/videos/${encodeURIComponent(v.source.filePath.split('/').pop())}` };
   return { kind: 'transcript' };
 }
