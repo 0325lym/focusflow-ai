@@ -11,8 +11,10 @@ const { getDb } = require('../db');
 const { ah, ok, E } = require('../utils/errors');
 const { signLineBody } = require('../middleware/common.middleware');
 
+const { localOnly } = require('../middleware/publicMode.middleware');
+
 const r = express.Router();
-r.use('/dev', (_req, _res, next) => (config.features.devTools ? next() : next(E.notFound('ROUTE_NOT_FOUND', '找不到 API'))));
+r.use('/dev', localOnly, (_req, _res, next) => (config.features.devTools ? next() : next(E.notFound('ROUTE_NOT_FOUND', '找不到 API'))));
 
 async function postWebhook(event) {
   const body = JSON.stringify({ destination: 'Udev', events: [event] });

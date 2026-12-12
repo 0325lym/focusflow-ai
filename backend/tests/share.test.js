@@ -1,0 +1,116 @@
+'use strict';
+/** 用通道公開本機完整版：沒有存取碼什麼都看不到；有存取碼也碰不到管理員、開發工具與內部 API */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { startServer, DEMO } = require('./helpers');
+
+const CODE = 'abcd-efgh-jkmn';
+let s;
+let gate;
+let base;
+let cookie;
+
+test.before(async () => {
+  s = await startServer();
+  const { createShareProxy } = require('../src/utils/shareProxy');
+  gate = createShareProxy({ target: s.origin, code: CODE });
+  await new Promise((r) => gate.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${gate.address().port}`;
+  const r = await fetch(`${base}/login?role=teacher&code=${CODE}`, { redirect: 'manual' });
+  cookie = (r.headers.get('set-cookie') || '').split(';')[0];
+});
+test.after(async () => {
+  gate?.closeAllConnections();
+  await new Promise((r) => (gate ? gate.close(r) : r()));
+  await s?.close();
+});
+
+const via = (path, { method = 'GET', token, body, headers = {} } = {}) => fetch(base + path, {
+  method, redirect: 'manual',
+  headers: { Cookie: cookie, ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+  body: body ? JSON.stringify(body) : undefined,
+});
+const loginVia = async ([email, password, role, portal]) => {
+  const r = await via('/api/v1/auth/login', { method: 'POST', body: { email, password, role, portal } });
+  return { status: r.status, json: await r.json() };
+};
+
+test('沒有存取碼：網頁、API、影片、上傳檔都看不到', async () => {
+  for (const p of ['/', '/login', '/api/v1/meta', '/health', '/demo-media/ai-1.mp4', '/uploads/videos/x.mp4', '/assets/x.js']) {
+    const r = await fetch(base + p, { redirect: 'manual' });
+    assert.equal(r.status, 401, p);
+  }
+  const page = await (await fetch(`${base}/`, { headers: { Accept: 'text/html' } })).text();
+  assert.match(page, /存取碼/);
+  assert.equal((await fetch(`${base}/?code=wrong`, { redirect: 'manual' })).status, 401);
+  assert.equal((await fetch(`${base}/api/v1/meta`, { headers: { Cookie: 'ff_share=guess' } })).status, 401);
+});
+
+test('存取碼正確：寫入 cookie 並轉回原本的頁面，網址不留存取碼，也不會被導到外部網站', async () => {
+  const r = await fetch(`${base}/login?role=teacher&code=${CODE}`, { redirect: 'manual' });
+  assert.equal(r.status, 302);
+  assert.equal(r.headers.get('location'), '/login?role=teacher');
+  const c = r.headers.get('set-cookie');
+  assert.match(c, /HttpOnly/i);
+  assert.match(c, /Secure/i);
+  assert.match(c, /SameSite=Lax/i);
+  assert.ok(!c.includes(CODE), 'cookie 不直接存存取碼');
+
+  const form = await fetch(`${base}/__share`, { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: `code=${CODE.toUpperCase()}` });
+  assert.equal(form.status, 302, '手動輸入時不分大小寫');
+
+  for (const p of [`/.//evil.example/?code=${CODE}`, `//evil.example/?code=${CODE}`, `/%5Cevil.example/?code=${CODE}`]) {
+    const loc = (await new Promise((resolve, reject) => {
+      require('node:http').get({ host: '127.0.0.1', port: gate.address().port, path: p }, resolve).on('error', reject);
+    })).headers.location;
+    assert.match(loc, /^\/(?![/\\])/, `${p} → ${loc}`);
+  }
+});
+
+test('有存取碼：學生和老師可以登入使用，影片可以分段播放', async () => {
+  const student = await loginVia(DEMO.student);
+  assert.equal(student.status, 200);
+  const courses = await via('/api/v1/courses', { token: student.json.data.token });
+  assert.equal(courses.status, 200);
+  assert.equal((await loginVia(DEMO.teacher)).status, 200);
+  const video = await via('/demo-media/ai-1.mp4', { headers: { Range: 'bytes=0-99' } });
+  assert.equal(video.status, 206);
+  assert.equal((await video.arrayBuffer()).byteLength, 100);
+});
+
+test('有存取碼也不能用管理員：不能登入，拿本機的管理員 token 也不行', async () => {
+  const r = await loginVia(DEMO.admin);
+  assert.equal(r.status, 403);
+  assert.equal(r.json.error.code, 'ADMIN_LOCAL_ONLY');
+  const token = await s.login(...DEMO.admin);
+  assert.equal((await s.req('GET', '/courses', { token })).status, 200, '本機不受影響');
+  for (const p of ['/api/v1/admin/eval/runs', '/api/v1/courses', '/api/v1/auth/me', '/api/v1/ADMIN/line/check']) {
+    assert.ok([403, 404].includes((await via(p, { token })).status), p);
+  }
+});
+
+test('有存取碼也碰不到開發工具、內部 API 與 LINE Webhook；前端也不顯示開發工具', async () => {
+  const student = (await loginVia(DEMO.student)).json.data.token;
+  for (const [method, p] of [['GET', '/api/v1/dev/mail'], ['GET', '/api/v1/DEV/mail'], ['GET', '/api/v1/%64ev/mail'], ['GET', '/api/v1//dev/mail'], ['GET', '/api/v1/dev//mail'], ['GET', '/api/v1/dev/mail/'], ['POST', '/api/v1/dev/line/send'], ['POST', '/api/v1/line/webhook'], ['POST', '/api/v1/internal/videos/x/segments']]) {
+    const r = await via(p, { method, token: student, ...(method === 'POST' ? { body: {} } : {}), headers: { 'X-Processing-Secret': 'focusflow-dev-processing-secret' } });
+    assert.equal(r.status, 404, `${method} ${p}`);
+  }
+  // 開頭多一個斜線時不會進到 API，只會拿到網站首頁
+  const home = await via('//api/v1/dev/mail', { token: student });
+  assert.match(home.headers.get('content-type') || '', /text\/(html|plain)/);
+  // 對照：同一個內部 API 從本機打得到（密鑰錯誤回 401），證明上面的 404 是公開模式擋下的
+  const local = await fetch(`${s.origin}/api/v1/internal/videos/x/segments`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Processing-Secret': 'wrong' }, body: '{}' });
+  assert.equal(local.status, 401);
+  const meta = (await (await via('/api/v1/meta', { headers: { 'X-FocusFlow-Public': '0' } })).json()).data;
+  assert.equal(meta.features.devTools, false, '訪客不能用標頭關掉限制');
+  assert.equal(meta.features.demoAccounts, true);
+  assert.ok(meta.limits.maxVideoMb <= 95, 'Cloudflare 單次上傳上限 100 MB');
+  assert.equal((await s.req('GET', '/meta')).data.features.devTools, true, '本機仍可使用開發工具');
+});
+
+test('產生的存取碼夠長且每次不同', () => {
+  const { newShareCode } = require('../src/utils/shareProxy');
+  const a = newShareCode();
+  assert.match(a, /^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/);
+  assert.notEqual(a, newShareCode());
+});

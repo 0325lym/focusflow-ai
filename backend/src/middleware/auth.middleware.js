@@ -28,6 +28,7 @@ function authenticate(req, _res, next) {
   if (!user.isActive) return next(E.forbidden('ACCOUNT_DISABLED', '此帳號已停用'));
   if ((user.tokenVersion || 0) !== (payload.tv || 0)) return next(E.unauthorized('TOKEN_REVOKED', '登入已失效，請重新登入'));
   if (user.role !== payload.role) return next(E.unauthorized('TOKEN_ROLE_CHANGED', '帳號身分已變更，請重新登入'));
+  if (req.isPublic && user.role === 'admin') return next(E.forbidden('ADMIN_LOCAL_ONLY', '管理員功能只能在展示者的電腦上使用'));
   req.user = user;
   return next();
 }

@@ -9,6 +9,7 @@
     "dev": "node --no-warnings=ExperimentalWarning --watch src/server.js",
     "seed": "node --no-warnings=ExperimentalWarning src/scripts/seedDemo.js",
     "seed:reset": "node --no-warnings=ExperimentalWarning src/scripts/seedDemo.js --reset",
+    "share": "node --no-warnings=ExperimentalWarning src/scripts/share.js",
     "line:tunnel": "node --no-warnings=ExperimentalWarning src/scripts/lineTunnel.js",
     "test": "node --no-warnings=ExperimentalWarning --test --test-concurrency=1 \"tests/**/*.test.js\""
   },

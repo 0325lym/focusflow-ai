@@ -6,6 +6,7 @@ const cors = require('cors');
 const config = require('./config');
 const api = require('./routes');
 const { securityHeaders, notFoundApi, errorHandler } = require('./middleware/common.middleware');
+const { publicMode } = require('./middleware/publicMode.middleware');
 const { dirs } = require('./middleware/upload.middleware');
 const systemStatus = require('./services/systemStatus.service');
 
@@ -14,6 +15,7 @@ function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback');
   app.use(securityHeaders);
+  app.use(publicMode);
   app.use(cors({
     origin: (origin, cb) => cb(null, !origin || config.corsOrigins.includes(origin)),
     credentials: false,

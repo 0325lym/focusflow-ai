@@ -103,11 +103,12 @@ function clearFailures(email) {
 }
 
 /** FR-02 角色登入：鎖定 → 密碼 → 停用 → 角色相符；只有密碼錯誤累計失敗 */
-function login({ email, password, role, portal }) {
+function login({ email, password, role, portal }, { allowAdmin = true } = {}) {
   const em = normEmail(email);
   if (!em || !password) throw E.badRequest('CREDENTIALS_REQUIRED', '請輸入 Email 與密碼');
   const wantRole = portal === 'admin' ? 'admin' : role;
   if (!ROLES.includes(wantRole)) throw E.badRequest('ROLE_REQUIRED', '請選擇登入身分');
+  if (wantRole === 'admin' && !allowAdmin) throw E.forbidden('ADMIN_LOCAL_ONLY', '管理員功能只能在展示者的電腦上使用');
   assertNotLocked(em);
   const db = getDb();
   const user = db.users.findOne({ email: em });

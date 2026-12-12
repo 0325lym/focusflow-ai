@@ -101,7 +101,8 @@ test('設定 Webhook：只接受 https 的 …/api/v1/line/webhook 網址，設�
 });
 
 test('Webhook 轉送 proxy：只放行 LINE Webhook 路徑，其餘一律 404；轉送後簽章仍有效', async () => {
-  const { createWebhookProxy, parseTunnelUrl } = require('../src/utils/webhookProxy');
+  const { createWebhookProxy } = require('../src/utils/webhookProxy');
+  const { parseTunnelUrl } = require('../src/utils/cloudflared');
   config.line.channelSecret = 'focusflow-dev-line-secret';
   const proxy = createWebhookProxy({ target: s.origin, path: '/api/v1/line/webhook' });
   await new Promise((r) => proxy.listen(0, '127.0.0.1', r));
@@ -122,6 +123,7 @@ test('Webhook 轉送 proxy：只放行 LINE Webhook 路徑，其餘一律 404；
   }
 
   assert.equal(parseTunnelUrl('2026-12-11T00:00:00Z INF |  https://quiet-river-1234.trycloudflare.com  |'), 'https://quiet-river-1234.trycloudflare.com');
+  assert.equal(parseTunnelUrl('ERR failed to request quick Tunnel: Post "https://api.trycloudflare.com/tunnel": timeout'), null, '錯誤訊息裡的 API 網址不是通道網址');
   assert.equal(parseTunnelUrl('INF Requesting new quick Tunnel on trycloudflare.com...'), null);
 });
 
