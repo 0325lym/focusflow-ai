@@ -127,7 +127,7 @@ describe('提問熱區', () => {
   test('buildHeatmap：重疊時段計數、同題同段只算一次、超出長度夾到最後一格', () => {
     const { buildHeatmap } = require('../src/services/heatmap.service');
     const qs = [
-      { _id: 'a', question: 'A', createdAt: '2026-12-01T00:00:00Z', sources: [{ videoId: 'v', startSec: 0, endSec: 10 }, { videoId: 'v', startSec: 5, endSec: 12 }] },
+      { _id: 'a', question: 'A', createdAt: '2026-12-01T00:00:00Z', sources: [{ videoId: 'v', startSec: 0, endSec: 10 }, { videoId: 'v', startSec: 5, endSec: 16 }] },
       { _id: 'b', question: 'B', createdAt: '2026-12-02T00:00:00Z', sources: [{ videoId: 'v', startSec: 95, endSec: 130 }] },
       { _id: 'c', question: 'C', createdAt: '2026-12-03T00:00:00Z', sources: [{ videoId: 'other', startSec: 0, endSec: 10 }] },
     ];
@@ -142,6 +142,24 @@ describe('提問熱區', () => {
     assert.deepEqual(h.bins[0].questions.map((q) => q.question), ['A']);
     assert.deepEqual(Object.keys(h.bins[0].questions[0]).sort(), ['askedAt', 'question']);
     assert.equal(buildHeatmap({ questions: qs, videoId: 'v', durationSec: 100, binCount: 10 }).bins[0].questions, undefined);
+  });
+
+  test('buildHeatmap：兩個片段交界的格子只算進其中一段，不會因為重疊而變成假的熱點', () => {
+    const { buildHeatmap } = require('../src/services/heatmap.service');
+    const q = (question, startSec, endSec) => ({ question, createdAt: '2026-12-01T00:00:00Z', sources: [{ videoId: 'v', startSec, endSec }] });
+    const h = buildHeatmap({ questions: [q('前段', 0, 43), q('後段', 43, 100)], videoId: 'v', durationSec: 100, binCount: 10, includeQuestions: true });
+    assert.equal(h.max, 1);
+    assert.deepEqual(h.bins[3].questions.map((x) => x.question), ['前段']);
+    assert.deepEqual(h.bins[4].questions.map((x) => x.question), ['後段']);
+    const short = buildHeatmap({ questions: [q('很短', 41, 42)], videoId: 'v', durationSec: 100, binCount: 10 });
+    assert.deepEqual(short.bins.map((b) => b.count), [0, 0, 0, 0, 1, 0, 0, 0, 0, 0], '比一格還短的片段仍要看得到');
+  });
+
+  test('buildHeatmap：片段之間的短暫停頓不會變成中間的破洞', () => {
+    const { buildHeatmap } = require('../src/services/heatmap.service');
+    const q = (startSec, endSec) => ({ question: 'x', createdAt: '2026-12-01T00:00:00Z', sources: [{ videoId: 'v', startSec, endSec }] });
+    const p = { questions: [q(0, 44.8), q(45.3, 80)], videoId: 'v', durationSec: 100, binCount: 10, segmentStarts: [0, 45.3, 90] };
+    assert.deepEqual(buildHeatmap(p).bins.map((b) => b.count), [1, 1, 1, 1, 1, 1, 1, 1, 0, 0], '只補短暫停頓，較長的空白照實顯示');
   });
 
   test('buildHeatmap：長度為 0、來源時間是負數或 NaN 都不產生錯誤的格', () => {

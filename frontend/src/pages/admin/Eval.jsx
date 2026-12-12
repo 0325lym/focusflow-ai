@@ -254,7 +254,7 @@ export default function AdminEval() {
       />
       {error && <ErrorBox error={error} />}
       {!runs && !error && <Loading />}
-      {runs && !runs.length && <Empty icon="🧪" title="還沒有評測紀錄">按右上角「一鍵評測」開始。本機模板模式大約幾秒；使用 Gemini 並開啟 AI 評審時約需 3～5 分鐘。</Empty>}
+      {runs && !runs.length && <Empty icon="🧪" title="還沒有評測紀錄">按右上角「一鍵評測」開始。本機模板模式大約幾秒；使用 Gemini 並開啟 AI 評審時約需 6 分鐘，期間請不要另外提問（共用每分鐘的 Gemini 額度）。</Empty>}
       {runs && runs.length > 1 && (
         <div className="eval-history">
           {runs.map((r) => (
