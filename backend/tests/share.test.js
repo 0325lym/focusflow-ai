@@ -169,3 +169,37 @@ test('啟動它的終端機被強制結束時，大門也會自己關掉（不�
     if (left) { try { process.kill(Number(left[1]), 'SIGKILL'); } catch { /* 已經結束 */ } }
   }
 });
+
+test('等通道生效：連續多次都正常才算數；通道接通前不查 DNS，免得「查無此網址」被會場的 DNS 記住', async () => {
+  const { waitUntilReachable } = require('../src/utils/cloudflared');
+  const ok = [401, 401]; const down = [530, 530]; const mixed = [401, 530];
+  let calls;
+  const run = (rounds, answers) => {
+    calls = [];
+    const next = (list) => { const v = list.length > 1 ? list.shift() : list[0]; if (v instanceof Error) throw v; return v; };
+    return waitUntilReachable('https://a-b-c.trycloudflare.com', {
+      wait: async () => {},
+      edgeStatuses: async (host) => { calls.push(`edge:${host}`); return next(rounds); },
+      hasPublicDns: async (host) => { calls.push(`dns:${host}`); return next(answers); },
+    });
+  };
+
+  // 剛接通時會時好時壞：中間只要有一次不正常就重新計算
+  assert.equal(await run([new Error('連線失敗'), down, ok, mixed, ok, ok, down, ok], [false, true]), 'ready');
+  assert.equal(calls.filter((c) => c === 'edge:a-b-c.trycloudflare.com').length, 12, '最後要連續 5 次正常');
+  assert.equal(calls.findIndex((c) => c.startsWith('dns:')), 12, '通道穩定之後才查 DNS');
+
+  assert.equal(await run([mixed], [true]), 'down');
+  assert.ok(!calls.some((c) => c.startsWith('dns:')), '通道沒接通就不查 DNS');
+  assert.equal(await run([ok], [new Error('被防火牆擋住')]), 'unsure', '查不到公共 DNS 時回報不確定，不會一直等');
+});
+
+test('Cloudflare 限制次數時，用看得懂的話說明，不丟一堆英文訊息', () => {
+  const { explainFailure } = require('../src/utils/cloudflared');
+  const limited = explainFailure('cloudflared 結束（代碼 1）', ['INF Requesting new quick Tunnel on trycloudflare.com...', 'quick tunnel provisioning failed with status 429: [10000] Tunnelstore request failed']);
+  assert.match(limited, /短時間內開太多次/);
+  assert.doesNotMatch(limited, /provisioning/);
+  const other = explainFailure('cloudflared 結束（代碼 1）', ['ERR something else']);
+  assert.match(other, /代碼 1/);
+  assert.match(other, /something else/);
+});
