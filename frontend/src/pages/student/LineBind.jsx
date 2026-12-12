@@ -45,6 +45,9 @@ export default function LineBind() {
     <div className="page">
       <PageHeader title="LINE 提問" subtitle="綁定 LINE 官方帳號，在手機上直接問課程助教" />
       <ErrorBox error={st.error} onRetry={st.reload} />
+      {s?.mode === 'simulator' && meta && !meta.features?.devTools && (
+        <div className="alert alert-info">這個展示版沒有連接真的 LINE 官方帳號，掃 QR 不會有回應。請到「我的課程」的課程頁直接向 AI 助教提問，回答方式相同。</div>
+      )}
       {st.loading ? <Loading /> : s && (
         <div className="grid-2">
           <div className="card stack">

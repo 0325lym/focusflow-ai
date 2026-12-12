@@ -18,7 +18,7 @@ const CANDIDATES = [
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function launch({ width = 1280, height = 720 } = {}) {
+async function launch({ width = 1280, height = 720, scale = 1 } = {}) {
   const exe = CANDIDATES.find((p) => fs.existsSync(p));
   if (!exe) throw new Error('找不到 Edge 或 Chrome，請用環境變數 BROWSER_PATH 指定');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-render-'));
@@ -61,7 +61,7 @@ async function launch({ width = 1280, height = 720 } = {}) {
 
   await send('Page.enable');
   await send('Runtime.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false });
 
   async function evaluate(expression) {
     const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -70,9 +70,11 @@ async function launch({ width = 1280, height = 720 } = {}) {
   }
 
   return {
+    send,
+    /** 本機檔案路徑，或 http(s) 網址 */
     async open(file) {
       const loaded = once('Page.loadEventFired');
-      await send('Page.navigate', { url: `file:///${path.resolve(file).replace(/\\/g, '/')}` });
+      await send('Page.navigate', { url: /^https?:/.test(file) ? file : `file:///${path.resolve(file).replace(/\\/g, '/')}` });
       await loaded;
       await evaluate('document.fonts.ready.then(() => true)');
     },

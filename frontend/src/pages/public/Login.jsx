@@ -150,9 +150,9 @@ export default function Login() {
           </div>
           <button className="btn btn-primary btn-block btn-lg" disabled={busy}>{busy ? '登入中…' : `以${role === 'student' ? '學生' : '教師'}身分登入`}</button>
         </form>
-        {meta?.features?.devTools && (
+        {meta?.features?.demoAccounts && (
           <div className="demo-box">
-            <div className="small strong">本機示範帳號</div>
+            <div className="small strong">示範帳號</div>
             <button type="button" className="link-btn" onClick={() => { setEmail(DEMO[role].email); setPassword(DEMO[role].password); }}>
               帶入示範{role === 'student' ? '學生' : '教師'}帳號
             </button>

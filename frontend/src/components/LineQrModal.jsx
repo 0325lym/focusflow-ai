@@ -51,6 +51,7 @@ export function BindCodeView({ data, onRenew }) {
 }
 
 export default function LineQrModal({ open, onClose, course }) {
+  const { meta } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const load = async () => {
@@ -62,6 +63,9 @@ export default function LineQrModal({ open, onClose, course }) {
   return (
     <Modal open={open} onClose={onClose} title={`在 LINE 詢問助教：${course?.title || ''}`} size="md">
       <p className="muted">掃描後傳送訊息即可完成帳號綁定，並把 LINE 助教切換到這門課。已綁定的同學也可以用這個 QR 快速切換課程。</p>
+      {meta?.line?.mode === 'simulator' && !meta.features?.devTools && (
+        <div className="alert alert-info compact">這個展示版沒有連接真的 LINE 官方帳號，掃 QR 不會有回應。請直接在課程頁向 AI 助教提問。</div>
+      )}
       <ErrorBox error={error} onRetry={load} />
       {!data && !error ? <Loading /> : <BindCodeView data={data} onRenew={load} />}
     </Modal>

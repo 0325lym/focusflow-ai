@@ -30,10 +30,4 @@ function createWebhookProxy({ target, path }) {
   });
 }
 
-/** 從 cloudflared 的輸出找出臨時通道網址 */
-function parseTunnelUrl(line) {
-  const m = String(line || '').match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
-  return m ? m[0] : null;
-}
-
-module.exports = { createWebhookProxy, parseTunnelUrl };
+module.exports = { createWebhookProxy };

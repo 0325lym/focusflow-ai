@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>FocusFlow 30 秒展示影片</title>
+<!-- render(t) 畫出第 t 秒的畫面，由 build.js 逐格截圖。系統畫面是 capture.js 擷取的真實截圖，這裡只加鏡頭、游標、重點框和字幕。 -->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body { font-family: "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif; color: #fff; background: #0b1020; position: relative; }
+  .full { position: absolute; inset: 0; }
+  .bg { background: radial-gradient(120% 90% at 0% 0%, #1e1b4b 0%, #0f172a 55%, #0b1020 100%); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(110px); opacity: .5; }
+  #b1 { width: 820px; height: 820px; background: #4f46e5; }
+  #b2 { width: 700px; height: 700px; background: #7c3aed; }
+  #b3 { width: 560px; height: 560px; background: #0891b2; opacity: .35; }
+
+  /* 片頭 */
+  #wall { display: grid; grid-template-columns: repeat(4, 600px); gap: 36px; width: 2508px; left: -294px; top: -30px; position: absolute; }
+  #wall img { width: 600px; border-radius: 18px; display: block; }
+  #shade { background: radial-gradient(70% 62% at 50% 46%, rgba(8,12,28,.93) 0%, rgba(8,12,28,.72) 60%, rgba(8,12,28,.5) 100%); }
+  #hook { display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 130px; }
+  #hook div { font-size: 104px; font-weight: 900; letter-spacing: 2px; line-height: 1.35; }
+  #hook .hl { color: #67e8f9; }
+  #scrub { position: absolute; left: 360px; right: 360px; bottom: 210px; height: 12px; border-radius: 6px; background: rgba(255,255,255,.22); }
+  #fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: linear-gradient(90deg, #818cf8, #22d3ee); }
+  #knob { position: absolute; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 10px rgba(129,140,248,.35); }
+  #time { position: absolute; top: -74px; transform: translateX(-50%); font: 700 34px "Cascadia Mono", Consolas, monospace; background: rgba(15,23,42,.9); border: 1px solid rgba(148,163,184,.4); border-radius: 12px; padding: 6px 18px; }
+
+  /* 系統畫面 */
+  #win { position: absolute; left: 208px; top: 52px; width: 1504px; height: 846px; border-radius: 26px; overflow: hidden; background: #0f172a;
+    box-shadow: 0 0 0 1.5px rgba(148,163,184,.35), 0 40px 110px rgba(2,6,23,.75); }
+  #cv { position: absolute; inset: 0; width: 1504px; height: 846px; }
+  .ring { position: absolute; border: 5px solid #22d3ee; border-radius: 18px; box-shadow: 0 0 0 8px rgba(34,211,238,.22), 0 0 44px rgba(34,211,238,.55); }
+  #cursor { position: absolute; width: 58px; height: 58px; filter: drop-shadow(0 6px 10px rgba(2,6,23,.5)); transform-origin: 6px 4px; }
+  #ripple { position: absolute; width: 130px; height: 130px; margin: -65px 0 0 -65px; border-radius: 50%; border: 6px solid #4f46e5; }
+  #cap { position: absolute; left: 100px; right: 100px; top: 930px; text-align: center; font-size: 56px; font-weight: 800; letter-spacing: 1px; white-space: nowrap; text-shadow: 0 4px 18px rgba(2,6,23,.7); }
+  #cap b { color: #67e8f9; font-weight: 900; }
+
+  /* 片尾 */
+  #end { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .logo { display: flex; align-items: center; gap: 36px; }
+  .mark { width: 148px; height: 148px; border-radius: 38px; display: grid; place-items: center; font-size: 92px; font-weight: 800; font-family: "Segoe UI", sans-serif; background: linear-gradient(135deg, #6366f1, #7c3aed); box-shadow: 0 24px 60px rgba(79,70,229,.55); }
+  .name { font: 800 120px "Segoe UI", sans-serif; letter-spacing: -1px; }
+  .name span { color: #a5b4fc; }
+  .tag { margin-top: 52px; font-size: 66px; font-weight: 800; }
+  .chips { margin-top: 58px; display: flex; gap: 28px; }
+  .chips div { font-size: 36px; font-weight: 700; padding: 16px 38px; border-radius: 999px; background: rgba(99,102,241,.2); border: 1.5px solid rgba(129,140,248,.55); color: #e0e7ff; }
+  .url { margin-top: 64px; font: 600 38px "Cascadia Mono", Consolas, monospace; color: #67e8f9; }
+</style>
+</head>
+<body>
+<div class="full bg"></div>
+<div class="blob" id="b1"></div><div class="blob" id="b2"></div><div class="blob" id="b3"></div>
+<div class="full" id="intro">
+  <div id="wall"></div><div class="full" id="shade"></div>
+  <div class="full" id="hook"><div id="h1">想複習課程影片，</div><div id="h2">卻找不到<span class="hl">那一段</span>？</div></div>
+  <div id="scrub"><div id="fill"></div><div id="knob"></div><div id="time"></div></div>
+</div>
+<div id="win"><canvas id="cv" width="1504" height="846"></canvas><div id="rings"></div><div id="ripple"></div>
+  <svg id="cursor" viewBox="0 0 24 24"><path d="M3 2 L3 19.5 L7.6 15.4 L10.5 22 L13.6 20.6 L10.7 14.2 L17 14 Z" fill="#fff" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round"/></svg>
+</div>
+<div id="cap"></div>
+<div class="full" id="end">
+  <div class="logo"><div class="mark">F</div><div class="name">FocusFlow <span>AI</span></div></div>
+  <div class="tag">讓課程影片，回答你的問題</div>
+  <div class="chips"><div>只根據教材回答</div><div>點出處跳到影片</div><div>提問熱區給老師</div></div>
+  <div class="url">0325lym.github.io/focusflow-ai</div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const out = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const io = (x) => { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const ramp = (t, a, d) => out((t - a) / d);
+const WW = 1504, WH = 846;
+const T = { win: 3.65, type: 4.45, typeEnd: 6.05, send: 6.5, answer: 7.35, jump: 11.35, refuse: 14.1, offSend: 14.85, offAnswer: 15.25, heat: 17.55, hot: 19.25, eval: 21.75, end: 25.5 };
+const CUTS = [T.heat, T.eval];
+let D, img, SEQ, CAM, RINGS, CUR, CLICKS;
+const center = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+
+window.setup = async (data) => {
+  D = data;
+  const S = D.shots;
+  img = {};
+  for (const k of Object.keys(D.files)) { const i = new Image(); i.src = D.files[k]; img[k] = i; }
+  $('wall').innerHTML = [...D.posters, ...D.posters].slice(0, 12).map((p) => `<img src="${p}">`).join('');
+  await Promise.all([...document.querySelectorAll('#wall img')].map((i) => i.decode()));
+  // 什麼時間顯示哪張畫面
+  const typed = Object.keys(D.files).filter((k) => /^ask-\d+$/.test(k)).sort();
+  SEQ = typed.map((k, i) => ({ at: i ? T.type + ((T.typeEnd - T.type) * i) / (typed.length - 1) : 0, k }));
+  SEQ.push({ at: T.send + .1, k: 'wait' }, { at: T.answer, k: 'sources', fade: .3 });
+  const f0 = S.play.frames[0].t;
+  S.play.frames.forEach((f) => SEQ.push({ at: T.jump + .12 + (f.t - f0), k: f.name }));
+  SEQ = SEQ.filter((s) => s.at < T.refuse);
+  SEQ.push({ at: T.refuse, k: 'off-ask', fade: .25 }, { at: T.offAnswer, k: 'off-answer', fade: .25 });
+  SEQ.push({ at: T.heat, k: 'heat' }, { at: T.hot + .12, k: 'heat-open', fade: .25 }, { at: T.eval, k: 'eval' });
+  // 鏡頭：at 開始移動、d 秒到位；w 是畫面上看得到的寬度（CSS 像素），越小越近
+  const src = S.sources.rects, v = center(src.video), h = S['heat-open'].rects, e = S.eval.rects;
+  const top = src.user.y - 16, bottom = src.source.y + src.source.h + 18; // 問題到出處都要入鏡
+  CAM = [
+    { at: 0, d: 0, x: 720, y: 455, w: 1440 },
+    { at: T.win + .35, d: 1.1, x: 1120, y: 700, w: 640 },
+    { at: T.send + .15, d: .85, x: 1120, y: (top + bottom) / 2, w: Math.max(640, ((bottom - top) * WW) / WH) },
+    { at: T.jump + .1, d: .75, x: v.x + 14, y: v.y + 14, w: 830 },
+    { at: T.refuse - .2, d: .6, x: 1120, y: 700, w: 640 },
+    { at: T.offSend + .1, d: .55, x: 1120, y: 350, w: 640 },
+    { at: T.heat, d: 0, x: 720, y: 455, w: 1440 },
+    { at: T.heat + .45, d: 1.0, x: 628, y: h.questions.y + 70, w: 860 },
+    { at: T.eval, d: 0, x: 720, y: 455, w: 1440 },
+    { at: T.eval + .5, d: 1.1, x: center(e.cite).x, y: e.cite.y + 100, w: 3 * e.cite.w + 80 },
+  ];
+  RINGS = [
+    { r: src.source, a: 9.05, b: T.jump + .25, pad: 5 },
+    { r: S['off-answer'].rects.answer, a: 15.75, b: T.refuse + 3.2, pad: 6 },
+    { r: e.cite, a: 23.35, b: T.end, pad: 5 },
+  ];
+  // 游標：[時間, x, y]
+  const s0 = center(S['ask-00'].rects.send), s1 = center(src.source), s2 = center(S['off-ask'].rects.send), s3 = center(S.heat.rects.hot);
+  CUR = [
+    [[5.7, 1180, 900], [T.send - .05, s0.x, s0.y], [T.send + .5, s0.x, s0.y]],
+    [[10.35, 1330, 720], [T.jump - .1, s1.x - 40, s1.y + 6], [T.jump + .35, s1.x - 40, s1.y + 6]],
+    [[T.refuse + .1, 1250, 720], [T.offSend - .05, s2.x, s2.y], [T.offSend + .35, s2.x, s2.y]],
+    [[T.heat + .75, 760, 760], [T.hot - .1, s3.x, s3.y], [T.hot + .45, s3.x, s3.y]],
+  ];
+  CLICKS = [[T.send, s0], [T.jump, { x: s1.x - 40, y: s1.y + 6 }], [T.offSend, s2], [T.hot, s3]];
+  return Object.keys(img).length;
+};
+
+function camera(t) {
+  let c = { ...CAM[0] };
+  for (const k of CAM.slice(1)) {
+    if (t < k.at) break;
+    const p = k.d ? io((t - k.at) / k.d) : 1;
+    // 寬度用等比內插，放大速度看起來才平均
+    c = { x: c.x + (k.x - c.x) * p, y: c.y + (k.y - c.y) * p, w: c.w * Math.pow(k.w / c.w, p) };
+  }
+  const hh = (c.w * WH) / WW;
+  c.x = Math.max(c.w / 2, Math.min(D.width - c.w / 2, c.x));
+  c.y = Math.max(hh / 2, Math.min(D.height - hh / 2, c.y));
+  const s = WW / c.w;
+  return { s, ox: WW / 2 - c.x * s, oy: WH / 2 - c.y * s };
+}
+
+window.render = async (t) => {
+  $('b1').style.transform = `translate(${-260 + 120 * Math.sin(t * .22)}px, ${-280 + 70 * Math.cos(t * .3)}px)`;
+  $('b2').style.transform = `translate(${1340 + 90 * Math.cos(t * .26)}px, ${470 + 90 * Math.sin(t * .31)}px)`;
+  $('b3').style.transform = `translate(${640 + 160 * Math.sin(t * .2)}px, ${640 + 60 * Math.cos(t * .37)}px)`;
+
+  // 片頭
+  const introOut = 1 - io((t - 3.3) / .5);
+  $('intro').style.display = introOut > 0 ? '' : 'none';
+  $('intro').style.opacity = introOut;
+  if (introOut > 0) {
+    $('wall').style.transform = `translate(${-40 * t}px, ${-26 * t}px) rotate(-4deg) scale(1.08)`;
+    [['h1', .2], ['h2', 1.45]].forEach(([id, a]) => { const p = ramp(t, a, .5); $(id).style.opacity = p; $(id).style.transform = `translateY(${34 * (1 - p)}px)`; });
+    // 在時間軸上來回找
+    const path = [[0, .08], [.75, .72], [1.45, .3], [2.15, .88], [2.8, .46], [3.5, .6]];
+    let pos = path[0][1];
+    for (let i = 1; i < path.length; i += 1) { const [a, p0] = path[i - 1], [b, p1] = path[i]; if (t >= a) pos = p0 + (p1 - p0) * io((t - a) / (b - a)); }
+    const sec = Math.round(pos * 3000);
+    $('fill').style.width = $('knob').style.left = $('time').style.left = `${pos * 100}%`;
+    $('time').textContent = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+    $('scrub').style.opacity = ramp(t, .1, .4);
+  }
+
+  // 系統畫面
+  const winIn = ramp(t, T.win - .15, .6);
+  const winOut = 1 - io((t - (T.end - .2)) / .45);
+  const show = t > T.win - .2 && winOut > 0;
+  $('win').style.display = show ? '' : 'none';
+  if (show) {
+    $('win').style.opacity = Math.min(winIn, winOut);
+    $('win').style.transform = `translateY(${70 * (1 - winIn)}px) scale(${.95 + .05 * winIn - .04 * (1 - winOut)})`;
+    let i = 0;
+    while (i + 1 < SEQ.length && t >= SEQ[i + 1].at) i += 1;
+    const cur = SEQ[i], prev = SEQ[i - 1];
+    const a = cur.fade ? clamp((t - cur.at) / cur.fade) : 1;
+    const cam = camera(t);
+    const g = $('cv').getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.globalAlpha = 1;
+    g.fillStyle = '#0f172a';
+    g.fillRect(0, 0, WW, WH);
+    const draw = async (k, alpha) => { await img[k].decode(); g.globalAlpha = alpha; g.drawImage(img[k], cam.ox, cam.oy, D.width * cam.s, D.height * cam.s); };
+    if (a < 1) await draw(prev.k, 1);
+    await draw(cur.k, a);
+    let dip = 1; // 換角色時先暗一下
+    for (const c of CUTS) dip = Math.min(dip, clamp(Math.abs(t - c) / .2));
+    $('cv').style.opacity = dip;
+
+    $('rings').innerHTML = RINGS.filter((r) => t >= r.a && t < r.b + .25).map((r) => {
+      const p = ramp(t, r.a, .35), o = Math.min(p, 1 - clamp((t - r.b) / .25)), k = r.pad + 16 * (1 - p);
+      return `<div class="ring" style="opacity:${o};left:${cam.ox + (r.r.x - k) * cam.s}px;top:${cam.oy + (r.r.y - k) * cam.s}px;width:${(r.r.w + 2 * k) * cam.s}px;height:${(r.r.h + 2 * k) * cam.s}px"></div>`;
+    }).join('');
+
+    const c = CUR.find((x) => t >= x[0][0] && t < x[x.length - 1][0] + .25);
+    $('cursor').style.display = c ? '' : 'none';
+    if (c) {
+      const [p0, p1, p2] = c, m = io((t - p0[0]) / (p1[0] - p0[0]));
+      const press = CLICKS.some(([ct]) => Math.abs(t - ct) < .09) ? .84 : 1;
+      $('cursor').style.opacity = Math.min(clamp((t - p0[0]) / .2), 1 - clamp((t - p2[0]) / .25));
+      $('cursor').style.transform = `translate(${cam.ox + (p0[1] + (p1[1] - p0[1]) * m) * cam.s - 6}px, ${cam.oy + (p0[2] + (p1[2] - p0[2]) * m) * cam.s - 4}px) scale(${press})`;
+    }
+    const rp = CLICKS.find(([ct]) => t >= ct && t < ct + .5);
+    $('ripple').style.display = rp ? '' : 'none';
+    if (rp) {
+      const p = (t - rp[0]) / .5;
+      $('ripple').style.left = `${cam.ox + rp[1].x * cam.s}px`;
+      $('ripple').style.top = `${cam.oy + rp[1].y * cam.s}px`;
+      $('ripple').style.transform = `scale(${.2 + .9 * out(p)})`;
+      $('ripple').style.opacity = 1 - p;
+    }
+  }
+
+  // 字幕
+  const line = D.lines.find((l, i) => l.show && t >= l.at - .12 && t < (D.lines[i + 1] ? D.lines[i + 1].at - .3 : 99));
+  const cap = $('cap');
+  if (line && t < T.end) {
+    cap.innerHTML = line.key ? line.show.replace(line.key, `<b>${line.key}</b>`) : line.show;
+    const i = D.lines.indexOf(line), p = ramp(t, line.at - .12, .35), q = clamp(((D.lines[i + 1] ? D.lines[i + 1].at - .3 : 99) - t) / .18);
+    cap.style.opacity = Math.min(p, q);
+    cap.style.transform = `translateY(${22 * (1 - p)}px)`;
+  } else cap.style.opacity = 0;
+
+  // 片尾
+  const e = $('end');
+  e.style.display = t > T.end ? '' : 'none';
+  if (t > T.end) {
+    const parts = [...e.children];
+    [.15, .55, 1.15, 1.9].forEach((d, k) => { const p = ramp(t, T.end + d, .55); parts[k].style.opacity = p; parts[k].style.transform = `translateY(${36 * (1 - p)}px)`; });
+    e.style.opacity = 1 - clamp((t - 29.75) / .25) * .0;
+  }
+  return true;
+};
+</script>
+</body>
+</html>

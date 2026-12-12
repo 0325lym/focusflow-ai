@@ -139,6 +139,30 @@ cd backend; npm start
 | `SHORT_SCRIPT_AUTOMATION_ENABLED` | 短影音功能開關 |
 | `FEEDBACK_SURVEY_URL` | 頂端列「使用回饋問卷」連結 |
 
+## 用通道暫時公開這台電腦上的完整版
+
+想讓別人用自己的手機或電腦試用完整版（含 Gemini），不用租主機，也不用申請帳號：
+
+1. 安裝一次 `cloudflared`：`winget install --id Cloudflare.cloudflared`
+2. 在 `backend` 執行 `npm start`，視窗保持開著。
+3. 另開一個終端機，在 `backend` 執行：
+
+   ```powershell
+   npm run share
+   ```
+
+4. 把畫面上印出的連結傳給對方，點開就能用。按 Ctrl+C 結束，網址立刻失效。
+
+注意事項：
+
+- 每次啟動的網址和存取碼都不同，沒有存取碼的人只看得到輸入存取碼的畫面。
+- 訪客可以用學生和教師的功能。管理員、LINE 模擬器、開發信箱和內部 API 只能在這台電腦的 `localhost` 使用，因為示範帳號的密碼寫在這份文件裡。
+- 訪客用示範教師帳號可以修改或刪除課程。用完想還原示範資料，執行 `npm run seed:reset`（會清掉所有現有資料）。
+- 每個學生帳號每天的提問次數有上限（`DAILY_ASK_LIMIT`），大家共用示範學生帳號時會共用額度；也可以各自註冊。
+- 電腦進入睡眠、關掉視窗或斷網，網站就會中斷。臨時通道沒有穩定性保證，只適合短期展示。
+- 經由通道上傳的影片單檔上限約 95 MB（Cloudflare 的限制），大檔請在本機上傳。
+- `npm run share -- --local` 只在本機開啟同樣的畫面、不對外，可以先看訪客會看到什麼。
+
 ## 真的 LINE Bot
 
 沒有設定時，LINE 功能走開發用的 LINE 模擬器（`/dev/line`）。要讓手機上的 LINE 實際使用：
@@ -174,6 +198,26 @@ node tools/demo-media/generate.js
 ```
 
 只重做某幾支：`node tools/demo-media/generate.js ai-2 cv-1`；只看預覽圖：加上 `--preview`；檢查成品：`node tools/demo-media/verify.js`。
+
+## 30 秒展示影片
+
+`docs/focusflow-demo-30s.mp4`（1920×1080、H.264＋AAC，可以直接放進 PowerPoint）。畫面是真的操作一遍系統擷取下來的，只另外加上鏡頭、游標、重點框和字幕；旁白是 Windows 內建的台灣中文語音。
+
+改了畫面或旁白後重新產生（只能在 Windows 執行）。旁白、字幕和時間點在 `tools/promo/script.json`：
+
+```powershell
+node tools/promo/capture.js
+```
+
+```powershell
+node tools/promo/build.js
+```
+
+```powershell
+node tools/promo/verify.js
+```
+
+`capture.js` 使用資料庫副本，不影響現有資料；評測那一幕顯示的是最近一次的評測結果，要先在管理員頁面跑過評測。
 
 ## 與系統手冊的差異
 

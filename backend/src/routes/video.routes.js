@@ -4,6 +4,7 @@ const { ah, ok, E } = require('../utils/errors');
 const { authenticate, requireRole } = require('../middleware/auth.middleware');
 const { videoUpload, wrap, cleanupFiles } = require('../middleware/upload.middleware');
 const { requireProcessingSecret } = require('../middleware/common.middleware');
+const { localOnly } = require('../middleware/publicMode.middleware');
 const config = require('../config');
 const video = require('../services/video.service');
 const processing = require('../services/videoProcessing.service');
@@ -63,7 +64,7 @@ r.delete('/videos/:videoId', ...manager, ah(async (req, res) => ok(res, await vi
 
 // ---- Pipeline 內部處理 Webhook（共享密鑰，不使用 JWT；不列入對外 API 文件） ----
 const internal = express.Router({ mergeParams: true });
-internal.use(requireProcessingSecret);
+internal.use(localOnly, requireProcessingSecret);
 internal.get('/job', ah(async (req, res) => ok(res, video.jobInfo(req.params.videoId))));
 internal.post('/processing/start', ah(async (req, res) => ok(res, { status: processing.start(req.params.videoId).processing.status })));
 internal.post('/processing/stage', ah(async (req, res) => ok(res, { stage: processing.setStage(req.params.videoId, String((req.body || {}).stage || '')).processing.stage })));
