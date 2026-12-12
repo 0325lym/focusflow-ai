@@ -1,11 +1,12 @@
 'use strict';
 /**
- * 最小 MP4 封裝：一條 H.264 影像軌＋一條 Opus 聲音軌。
+ * 最小 MP4 封裝：一條 H.264 影像軌＋一條聲音軌（Opus，或給 PowerPoint、iPhone 用的 AAC）。
  * moov 放在 mdat 前面（faststart），瀏覽器不用下載完整個檔案就能播放與跳轉。
  * 每個 sample 自成一個 chunk，依時間順序交錯排列。
  *
  * video: { width, height, timescale, avcC: Buffer, samples: [{ data: Buffer, duration, key }] }
  * audio: { sampleRate: 48000, channels, preSkip, inputSampleRate, samples: [{ data: Buffer, duration }] }
+ *   聲音是 AAC 時改給 aac: { config: Buffer（AudioSpecificConfig）, bitrate }，不需要 preSkip、inputSampleRate
  *   duration 皆以各自軌道的 timescale 計
  */
 const u8 = (n) => Buffer.from([n & 0xff]);
@@ -62,6 +63,14 @@ function opus({ channels, preSkip, inputSampleRate }) {
   return box('Opus', zeros(6), u16(1), zeros(8), u16(channels), u16(16), u16(0), u16(0), u32(48000 << 16), dOps);
 }
 
+function mp4a({ channels, aac }) {
+  const desc = (tag, ...parts) => { const body = Buffer.concat(parts); return Buffer.concat([u8(tag), u8(body.length), body]); };
+  const esds = fullBox('esds', 0, 0, desc(0x03, u16(2), u8(0),
+    desc(0x04, u8(0x40), u8(0x15), zeros(3), u32(aac.bitrate), u32(aac.bitrate), desc(0x05, aac.config)),
+    desc(0x06, u8(2))));
+  return box('mp4a', zeros(6), u16(1), zeros(8), u16(channels), u16(16), u16(0), u16(0), u32(48000 * 65536), esds);
+}
+
 function mux({ video, audio }) {
   // 依時間順序交錯排列兩軌的 sample
   const order = [];
@@ -93,7 +102,7 @@ function mux({ video, audio }) {
     const at = trak({
       id: 2, handler: 'soun', timescale: 48000, isVideo: false, movieDuration,
       durations: audio.samples.map((s) => s.duration), sizes: audio.samples.map((s) => s.data.length), offsets: aOff,
-      keys: null, sampleEntry: opus(audio),
+      keys: null, sampleEntry: audio.aac ? mp4a(audio) : opus(audio),
     });
     return box('moov', mvhd, vt, at);
   };

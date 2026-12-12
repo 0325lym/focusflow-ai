@@ -19,10 +19,10 @@
     return buf;
   }
 
-  async function init({ width, height, fps, quantizer, bitrate, audioRate, channels, audioBitrate }) {
+  async function init({ width, height, fps, quantizer, bitrate, audioRate, channels, audioBitrate, codec = 'avc1.4d001f', audioCodec = 'opus' }) {
     Object.assign(state, { video: [], audio: [], avcC: null, opusHead: null, error: null });
     cfg = { width, height, fps, quantizer };
-    const base = { codec: 'avc1.4d001f', width, height, framerate: fps, avc: { format: 'avc' }, latencyMode: 'quality' };
+    const base = { codec, width, height, framerate: fps, avc: { format: 'avc' }, latencyMode: 'quality' };
     const q = { ...base, bitrateMode: 'quantizer' };
     cfg.useQuantizer = (await VideoEncoder.isConfigSupported(q)).supported;
     venc = new VideoEncoder({
@@ -40,7 +40,7 @@
       },
       error: (e) => { state.error = `audio: ${e.message}`; },
     });
-    aenc.configure({ codec: 'opus', sampleRate: audioRate, numberOfChannels: channels, bitrate: audioBitrate });
+    aenc.configure({ codec: audioCodec, sampleRate: audioRate, numberOfChannels: channels, bitrate: audioBitrate, ...(audioCodec === 'opus' ? {} : { aac: { format: 'aac' } }) });
     return { useQuantizer: cfg.useQuantizer };
   }
 
