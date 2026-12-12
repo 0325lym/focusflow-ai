@@ -5,6 +5,7 @@
  */
 const path = require('node:path');
 const fs = require('node:fs');
+const { resolveSecrets } = require('../utils/localSecrets');
 
 const BACKEND_ROOT = path.resolve(__dirname, '..', '..');
 const envFile = process.env.FOCUSFLOW_ENV_FILE || path.join(BACKEND_ROOT, '.env');
@@ -25,6 +26,7 @@ const bool = (k, d) => {
 
 const NODE_ENV = str('NODE_ENV', 'development');
 const DATA_DIR = path.resolve(BACKEND_ROOT, str('DATA_DIR', './data'));
+const secrets = resolveSecrets(['JWT_SECRET', 'PROCESSING_SECRET'], DATA_DIR);
 
 const config = {
   env: NODE_ENV,
@@ -42,10 +44,10 @@ const config = {
     .split(',').map((s) => s.trim()).filter(Boolean),
 
   jwt: {
-    secret: str('JWT_SECRET', 'focusflow-dev-jwt-secret-change-me'),
+    secret: secrets.JWT_SECRET,
     expiresIn: str('JWT_EXPIRES_IN', '7d'),
   },
-  processingSecret: str('PROCESSING_SECRET', 'focusflow-dev-processing-secret'),
+  processingSecret: secrets.PROCESSING_SECRET,
 
   auth: {
     loginMaxAttempts: num('LOGIN_MAX_ATTEMPTS', 5),

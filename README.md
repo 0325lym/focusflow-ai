@@ -136,7 +136,7 @@ cd backend; npm start
 | `SMTP_HOST` 等 | 寄送密碼重設信 |
 | `YOUTUBE_UPLOAD_MODE` | `mock`（預設）、`live`（需要 `YOUTUBE_CLIENT_ID` / `SECRET` / `REFRESH_TOKEN`）或 `disabled` |
 | `WHISPER_COMMAND` | 沒有字幕檔時用本機 Whisper 轉錄，例如 `whisper {input} --language zh --output_format srt --output_dir {outdir}` |
-| `JWT_SECRET` / `PROCESSING_SECRET` | 正式環境務必更換 |
+| `JWT_SECRET` / `PROCESSING_SECRET` | 留空時自動產生隨機值，存在 `backend/data/.secrets.json`，不要外流 |
 | `SHORT_SCRIPT_AUTOMATION_ENABLED` | 短影音功能開關 |
 | `FEEDBACK_SURVEY_URL` | 頂端列「使用回饋問卷」連結 |
 

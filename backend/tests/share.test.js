@@ -136,6 +136,18 @@ test('投影 QR code 用的訪客存取碼：可以免註冊體驗，但不能�
   assert.equal((await call('/api/v1/dev/mail')).status, 404);
 });
 
+test('訪客不能用寫在公開程式碼裡的密鑰，偽造成老師登入', async () => {
+  const jwt = require('jsonwebtoken');
+  const { getDb } = require('../src/db');
+  const teacher = getDb().users.findOne((u) => u.email === DEMO.teacher[0]);
+  const jar = (await fetch(`${base}/?code=${VISITOR_CODE}`, { redirect: 'manual' })).headers.get('set-cookie').split(';')[0];
+  for (const secret of ['focusflow-dev-jwt-secret-change-me', 'change-me-to-a-long-random-string']) {
+    const forged = jwt.sign({ sub: teacher._id, role: 'teacher', tv: teacher.tokenVersion || 0 }, secret);
+    const r = await fetch(`${base}/api/v1/courses`, { headers: { Cookie: jar, Authorization: `Bearer ${forged}` } });
+    assert.equal(r.status, 401, '偽造的登入被接受了');
+  }
+});
+
 test('產生的存取碼夠長且每次不同', () => {
   const { newShareCode } = require('../src/utils/shareProxy');
   const a = newShareCode();
