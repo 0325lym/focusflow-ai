@@ -85,4 +85,8 @@ if (fs.existsSync(mediaSrc)) {
   }
   console.log(`[pages] 示範影片 ${files.filter((f) => f.endsWith('.mp4')).length} 支與封面圖（${(bytes / 1048576).toFixed(1)} MB）`);
 }
+
+// 5. 30 秒展示影片：GitHub 網頁不能預覽這麼大的檔案，放在這裡才有可以直接播放的網址
+fs.copyFileSync(path.join(root, 'docs', 'focusflow-demo-30s.mp4'), path.join(outDir, 'focusflow-demo-30s.mp4'));
+
 console.log(`[pages] 完成：${path.relative(root, outDir)}`);
