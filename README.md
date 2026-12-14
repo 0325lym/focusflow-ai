@@ -233,6 +233,8 @@ node tools/demo-media/generate.js
 
 `docs/focusflow-demo-30s.mp4`（1920×1080、H.264＋AAC，可以直接放進 PowerPoint）。畫面是真的操作一遍系統擷取下來的，只另外加上鏡頭、游標、重點框和字幕；旁白是 Windows 內建的台灣中文語音。
 
+可以直接播放的網址（隨展示版一起發布）：https://0325lym.github.io/focusflow-ai/focusflow-demo-30s.mp4
+
 改了畫面或旁白後重新產生（只能在 Windows 執行）。旁白、字幕和時間點在 `tools/promo/script.json`：
 
 ```powershell
